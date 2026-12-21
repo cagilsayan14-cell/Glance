@@ -65,18 +65,19 @@
     const l = list();
     $("#grid").innerHTML = l.slice(0, limit).map((c) => G.marketCard(c, c.s === sym)).join("") || `<p class="empty">${T("Eşleşen piyasa yok.", "No matching markets.")}</p>`;
     $("#more").hidden = l.length <= limit;
-    $("#grid").querySelectorAll("[data-s]").forEach((b) => (b.onclick = () => { sym = b.dataset.s; drawDetail(true); $("#grid").querySelectorAll("[data-s]").forEach((x) => x.setAttribute("aria-pressed", x === b)); $("#detail").scrollIntoView({ behavior: "smooth", block: "start" }); }));
+    G.fillSparks($("#grid"), 20);
+    $("#grid").querySelectorAll(".mk[data-s]").forEach((b) => (b.onclick = () => { sym = b.dataset.s; drawDetail(true); $("#grid").querySelectorAll(".mk[data-s]").forEach((x) => x.setAttribute("aria-pressed", x === b)); $("#detail").scrollIntoView({ behavior: "smooth", block: "start" }); }));
   };
   const drawSub = () => {
     const n = G.COINS.length, hip = G.COINS.filter((c) => c.dex).length;
     $("#sub").textContent = G.dataMode === "live"
-      ? T(`${n} piyasa · ${hip} tanesi kripto dışı (HIP-3) · Hyperliquid · canlı`, `${n} markets · ${hip} outside crypto (HIP-3) · Hyperliquid · live`)
+      ? T(`${n} piyasa · ${hip} kripto dışı · canlı`, `${n} markets · ${hip} beyond crypto · live`)
       : T("Örnek veri: Hyperliquid'e ulaşılamadı.", "Sample data: Hyperliquid could not be reached.");
   };
   const drawTf = () => { $("#tf").innerHTML = ["15m", "1h", "4h", "1d"].map((t) => `<button type="button" class="chip" data-tf="${t}" aria-pressed="${t === tf}">${G.TF_LABEL[t]}</button>`).join(""); $("#tf").querySelectorAll("[data-tf]").forEach((b) => (b.onclick = () => { tf = b.dataset.tf; drawTf(); drawDetail(true); })); };
   const drawHead = () => {
     const c = G.coin(sym); if (!c) return;
-    $("#d-name").innerHTML = `<span class="mk-ic ic-${c.cat}">${esc(c.s.replace(/^k(?=[A-Z])/, "").slice(0, 2))}</span>${esc(c.s)}<small class="faint" style="font-size:.9rem;font-weight:600">${G.catName(c.cat)}${c.dex ? " · " + esc(c.dex) : ""}</small>`;
+    $("#d-name").innerHTML = `${G.logo(c)}${esc(c.s)}<small class="faint" style="font-size:.9rem;font-weight:600">${G.catName(c.cat)}${c.dex ? " · " + esc(c.dex) : ""}</small>`;
     const px = $("#d-px"), txt = fmt.price(c.p);
     if (px.textContent && px.textContent !== txt) { px.classList.remove("flash-up", "flash-down"); void px.offsetWidth; px.classList.add(c.p >= (px._p || c.p) ? "flash-up" : "flash-down"); }
     px.textContent = txt; px._p = c.p;
@@ -91,7 +92,7 @@
       [T("24s önceki fiyat", "Price 24h ago"), c.prev ? fmt.price(c.prev) : "—"], [T("Kategori", "Category"), G.catName(c.cat)],
     ].map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join("");
     $("#d-plan").href = "asistan.html?sym=" + encodeURIComponent(c.s);
-    $("#d-note").textContent = c.f > 0 ? T("Pozitif funding: long'lar short'lara saatlik ödüyor.", "Positive funding: longs pay shorts every hour.") : T("Negatif funding: short'lar long'lara saatlik ödüyor.", "Negative funding: shorts pay longs every hour.");
+    $("#d-note").textContent = c.f > 0 ? T("Long'lar ödüyor", "Longs pay") : T("Short'lar ödüyor", "Shorts pay");
     if (redrawChart) { if (chartRef) chartRef.remove(); chartRef = G.chart($("#chart"), sym, tf); }
   };
   $("#sort").querySelectorAll("[data-s]").forEach((b) => (b.onclick = () => { sort = b.dataset.s; $("#sort").querySelectorAll("[data-s]").forEach((x) => x.setAttribute("aria-pressed", x === b)); drawGrid(); }));

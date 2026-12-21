@@ -1,174 +1,234 @@
 (function () {
-  const { fmt, T, B } = G;
+  const { fmt, T, B, esc } = G;
   const $ = (s) => document.querySelector(s);
-  let P, pick = G.store.get("glance-prof") || "mid", manual = null;
+
+  // ---------- Profiles ----------
+  // Profiles set pairs, timeframe and scan pace. Risk limits are personal (risk.js) and edited before start.
+  let P, pick = null, manual = null;
   const build = () => {
-    const byVol = [...G.COINS].sort((a, b) => b.v - a.v).map((c) => c.s);
-    // Profiles set pairs and horizon (rrK: upper R:R of simulated setups). Risk limits are personal, see risk.js.
+    const byVol = G.COINS.map((c) => c.s);
     P = {
-      hi: { name: T("Yüksek risk", "High risk"), lvl: 4, desc: T("Agresif. Kısa vade, çok parite, geniş R:R aralığı.", "Aggressive. Short-term, many pairs, wide R:R range."), rrK: 3.3, pairsTxt: T("Hacimde ilk 30", "Top 30 by volume"), pairs: byVol, tf: "15m", tfTxt: T("15dk – 1s", "15m – 1h"), hold: T("≤ 12 saat", "≤ 12 hours") },
-      mid: { name: T("Orta risk", "Medium risk"), lvl: 3, desc: T("Dengeli. Swing işlemler, büyük pariteler.", "Balanced. Swing trades on major pairs."), rrK: 1.75, pairsTxt: T("Hacimde ilk 10", "Top 10 by volume"), pairs: byVol.slice(0, 10), tf: "1h", tfTxt: T("1s – 4s", "1h – 4h"), hold: T("≤ 3 gün", "≤ 3 days") },
-      lo: { name: T("Düşük risk", "Low risk"), lvl: 2, desc: T("Sakin. Sadece BTC ve ETH, uzun vade, az işlem.", "Calm. BTC and ETH only, long-term, few trades."), rrK: 1.2, pairsTxt: "BTC, ETH", pairs: ["BTC", "ETH"], tf: "4h", tfTxt: T("4s – 1g", "4h – 1D"), hold: T("≤ 2 hafta", "≤ 2 weeks") },
-      man: { name: T("Manuel", "Manual"), lvl: 0, rrK: 1.8, desc: T("Pariteleri, vadeyi ve R:R'ı sen seç; sistem planını uygular.", "You pick pairs, horizon and R:R; the system executes your plan."), manual: true },
+      hi: { name: T("Yüksek risk", "High risk"), art: "🔥", lvl: 4, desc: T("Kısa vade, çok piyasa, sık fırsat.", "Short-term, many markets, frequent setups."), pairsTxt: T("Hacimde ilk 20", "Top 20 by volume"), pairs: byVol.slice(0, 20), tf: "15m", scanSec: 8 },
+      mid: { name: T("Orta risk", "Medium risk"), art: "⚖️", lvl: 3, desc: T("Swing işlemler, büyük piyasalar.", "Swing trades on major markets."), pairsTxt: T("Hacimde ilk 10", "Top 10 by volume"), pairs: byVol.slice(0, 10), tf: "1h", scanSec: 15 },
+      lo: { name: T("Düşük risk", "Low risk"), art: "🛡️", lvl: 2, desc: T("Sadece BTC ve ETH, uzun vade, az işlem.", "BTC and ETH only, long-term, few trades."), pairsTxt: "BTC, ETH", pairs: ["BTC", "ETH"], tf: "4h", scanSec: 30 },
+      man: { name: T("Manuel", "Manual"), art: "🛠️", lvl: 0, desc: T("Piyasaları ve kuralları sen seç.", "You pick the markets and the rules."), manual: true, scanSec: 15 },
     };
   };
-  const yours = T("senin seçimin", "your choice");
-
-  const rrTxt = (r) => `${T("en az", "min")} ${fmt.rr(r.rr)}`;
-  const spec = (k) => {
-    const p = P[k], r = G.riskFor(k);
-    return `<div><dt>${T("Risk / işlem", "Risk / trade")}</dt><dd>${fmt.pr(r.risk)}</dd></div><div><dt>R:R</dt><dd>${rrTxt(r)}</dd></div><div><dt>${T("Parite", "Pairs")}</dt><dd>${p.pairsTxt}</dd></div><div><dt>${T("Zaman dilimi", "Timeframe")}</dt><dd>${p.tfTxt}</dd></div><div><dt>${T("Tutma süresi", "Holding time")}</dt><dd>${p.hold}</dd></div><div><dt>${T("Aynı anda", "Max open")}</dt><dd>${r.maxPos} ${T("pozisyon", "positions")}</dd></div>`;
-  };
   const drawProfiles = () => {
-    $("#profiles").innerHTML = Object.entries(P).map(([k, p]) => `<button type="button" class="prof ${k}" data-p="${k}" aria-pressed="${k === pick}">
-      <h3><span class="dotc"></span>${p.name}</h3>
-      <div class="meter">${[1, 2, 3, 4].map((i) => `<i class="${i <= p.lvl ? "on" : ""}"></i>`).join("")}</div>
-      <p>${p.desc}</p>
-      ${p.manual ? `<dl class="spec"><div><dt>${T("Parite", "Pairs")}</dt><dd>${yours}</dd></div><div><dt>${T("Vade", "Horizon")}</dt><dd>${yours}</dd></div><div><dt>R:R</dt><dd>${yours}</dd></div><div><dt>${T("Risk / işlem", "Risk / trade")}</dt><dd>${yours}</dd></div></dl>`
-        : `<dl class="spec" data-spec="${k}">${spec(k)}</dl>`}
-    </button>`).join("");
-    $("#profiles").querySelectorAll("[data-p]").forEach((b) => (b.onclick = () => { pick = b.dataset.p; G.store.set("glance-prof", pick); drawProfiles(); }));
-    $("#manual").hidden = pick !== "man";
-    $("#prof-risk").hidden = pick === "man";
-    if (pick !== "man") {
-      const k = pick;
-      $("#prof-risk-name").textContent = P[k].name;
-      G.riskEditor($("#risk-box"), k, () => { $(`[data-spec="${k}"]`).innerHTML = spec(k); drawSum(); });
-    } else if (!manual) manual = G.planPicker($("#picker"), { pairLimit: 16, value: { pairs: ["BTC", "SOL", "LINK"], horizon: "swing" }, onChange: drawSum });
-    else { Object.assign(manual, G.riskFor("user")); manual.redraw(); } // the shared balance may have changed
-    drawSum();
+    $("#profiles").innerHTML = Object.entries(P).map(([k, p]) => {
+      const r = G.riskFor(k === "man" ? "user" : k);
+      return `<button type="button" class="ptile pt-${k}" data-p="${k}">
+        <span class="pt-art" aria-hidden="true">${p.art}</span>
+        <span class="pt-name">${p.name}</span>
+        <span class="pt-meter">${[1, 2, 3, 4].map((i) => `<i class="${i <= p.lvl ? "on" : ""}"></i>`).join("")}</span>
+        <span class="pt-more">
+          <span class="pt-desc">${p.desc}</span>
+          <span class="pt-chips">${p.manual ? `<span>${T("Senin kuralların", "Your rules")}</span>` : `<span>⏱ ${G.TF_LABEL[p.tf]}</span><span>🎯 ${p.pairsTxt}</span><span>💰 ${fmt.pr(r.risk)}</span><span>⚖️ ${fmt.rr(r.rr)}</span>`}</span>
+          <span class="pt-go">${T("Seç ve ayarla →", "Pick and tune →")}</span>
+        </span></button>`;
+    }).join("");
+    $("#profiles").querySelectorAll("[data-p]").forEach((b) => (b.onclick = () => openSheet(b.dataset.p)));
   };
-  const cfg = () => {
-    const r = G.riskFor(pick === "man" ? "user" : pick), base = { ...P[pick], ...r, rrTxt: rrTxt(r) };
-    return pick !== "man" ? base : { ...base, pairsTxt: manual.pairs.join(", "), pairs: manual.pairs, tf: G.HZ_TF[manual.horizon], tfTxt: G.HZ_NAME[manual.horizon] };
-  };
-  function drawSum() {
-    if (pick === "man" && !manual) return;
-    const c = cfg();
-    $("#sum").innerHTML = `<span>${T("Profil", "Profile")} <b>${c.name}</b></span><span>${T("Parite", "Pairs")} <b>${c.pairsTxt.length > 30 ? c.pairs.length : c.pairsTxt}</b></span><span>R:R <b>${c.rrTxt}</b></span><span>Risk <b>${fmt.pr(c.risk)} · ${fmt.money((c.balance * c.risk) / 100)} USDC</b></span><span>${T("Toplam açık risk", "Total open risk")} <b>${fmt.pr(c.maxOpen)}</b></span><span>Stop <b>${T("zorunlu", "required")}</b></span>`;
-  }
 
-  // ---------- Running ----------
-  let C, timer, sym, tf, positions, feed, bal, nDec, chartRef, bt = "pos", rt = "risk";
+  // ---------- Customisation sheet ----------
+  const openSheet = (k) => {
+    pick = k; const p = P[k];
+    $("#sheet-head").innerHTML = `<span class="pt-art small" aria-hidden="true">${p.art}</span><div><h2 id="sheet-title">${p.name}</h2><p class="muted">${p.desc}</p></div>`;
+    $("#picker").innerHTML = ""; $("#risk-box").innerHTML = ""; $("#sheet-pairs").innerHTML = "";
+    if (p.manual) {
+      manual = G.planPicker($("#picker"), { pairLimit: 16, value: { pairs: ["BTC", "SOL", "NVDA"], horizon: "swing" } });
+    } else {
+      $("#sheet-pairs").innerHTML = `<div class="pick-h">${T("Piyasalar", "Markets")} · ${G.TF_LABEL[p.tf]}</div><div class="pick-pairs">${p.pairs.map((s) => { const c = G.coin(s); return c ? `<span class="chip pick static">${G.logo(c)}${esc(s)}</span>` : ""; }).join("")}</div>`;
+      G.riskEditor($("#risk-box"), k);
+    }
+    $("#sheet").hidden = false; document.body.classList.add("sheet-open");
+    setTimeout(() => $("#start").focus(), 50);
+  };
+  const closeSheet = () => { $("#sheet").hidden = true; document.body.classList.remove("sheet-open"); };
+  $("#back").onclick = closeSheet;
+  $("#sheet").onclick = (e) => { if (e.target.id === "sheet") closeSheet(); };
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("#sheet").hidden) closeSheet(); });
+
+  const cfg = () => {
+    const r = G.riskFor(pick === "man" ? "user" : pick), base = { ...P[pick], ...r, rrTxt: `${T("en az", "min")} ${fmt.rr(r.rr)}` };
+    return pick !== "man" ? base : { ...base, pairsTxt: manual.pairs.join(", "), pairs: manual.pairs, tf: G.HZ_TF[manual.horizon] };
+  };
+
+  // ---------- Engine ----------
+  // A scan every few seconds (by profile), one market at a time in a fixed order. A position opens only when the
+  // trend rule gives a side and the risk gate passes. No random choices; prices are the live Hyperliquid prices.
+  let C, timer, sym, positions = [], history = [], bal = 0, chartRef = null, scanI = 0, cooldown = {}, scans = 0;
+  const MA_FAST = 20, MA_SLOW = 50, CROWD_FUNDING = 0.0015; // funding in % per hour
+  const ma = (d, n) => d.slice(-n).reduce((s, x) => s + x.close, 0) / Math.min(n, d.length);
+  const signal = (c, data) => {
+    if (data.length < MA_SLOW) return null;
+    const last = c.live ? c.p : data.at(-1).close, f = ma(data, MA_FAST), s = ma(data, MA_SLOW);
+    if (last > f && f > s && c.f <= CROWD_FUNDING) return "long";
+    if (last < f && f < s) return "short";
+    return null;
+  };
+  const upnl = (p) => (p.side === "long" ? p.mark - p.fill : p.fill - p.mark) * p.qty;
+  const openRisk = () => positions.reduce((s, p) => s + p.risk, 0);
+
   const start = () => {
-    C = cfg(); sym = C.pairs[0]; tf = C.tf; positions = []; feed = []; bal = C.balance; nDec = 0;
+    C = cfg(); closeSheet();
+    sym = C.pairs[0]; positions = []; history = []; bal = C.balance; scanI = 0; cooldown = {}; scans = 0;
     document.body.classList.add("term-page"); $("#main").classList.add("term-main");
     $("#setup").hidden = true; $("#run").hidden = false;
-    $("#run-title").textContent = G.dataMode === "live" ? T(`${C.name} çalışıyor · paper · PnL gerçek Hyperliquid fiyatıyla`, `${C.name} running · paper · PnL on real Hyperliquid prices`) : T(`${C.name} çalışıyor · paper · simülasyon`, `${C.name} running · paper · simulated`);
-    G.log.add({ mode: "algo", kind: "info", sym: "—", side: "", title: B(`Algo başlatıldı · ${C.name}`, `Algo started · ${C.name}`), why: B(`${C.pairs.length} parite, bakiye ${C.balance} USDC, R:R en az 1:${C.rr}, işlem başına risk %${C.risk}, toplam açık risk en fazla %${C.maxOpen}, en fazla ${C.maxPos} pozisyon.`, `${C.pairs.length} pairs, balance ${C.balance} USDC, min R:R 1:${C.rr}, ${C.risk}% risk per trade, max ${C.maxOpen}% total open risk, max ${C.maxPos} positions.`), checks: [B("Kişisel risk ayarları yüklendi", "Personal risk settings loaded"), B("Stop zorunlu", "Stop required")] });
-    push("info", "GLANCE", T(`Profil yüklendi: ${C.name}. ${C.pairs.length} parite taranıyor.`, `Profile loaded: ${C.name}. Scanning ${C.pairs.length} pairs.`));
-    drawWatch(); drawTf(); drawChart(); drawBottom(); drawRight(); kpis();
-    timer = setInterval(tick, 2200); setTimeout(tick, 600);
+    $("#run-title").textContent = `${P[pick].art} ${C.name} · ${G.dataMode === "live" ? T("canlı fiyat · paper", "live prices · paper") : T("örnek veri · paper", "sample data · paper")}`;
+    G.log.add({ mode: "algo", kind: "info", sym: "—", side: "", title: B(`Algo başlatıldı · ${C.name}`, `Algo started · ${C.name}`), why: B(`${C.pairs.length} piyasa, bakiye ${C.balance} USDC, R:R en az 1:${C.rr}, işlem başına risk %${C.risk}, toplam açık risk en fazla %${C.maxOpen}, en fazla ${C.maxPos} pozisyon.`, `${C.pairs.length} markets, balance ${C.balance} USDC, min R:R 1:${C.rr}, ${C.risk}% risk per trade, max ${C.maxOpen}% total open risk, max ${C.maxPos} positions.`), checks: [B("Kişisel risk ayarları yüklendi", "Personal risk settings loaded"), B("Stop zorunlu", "Stop required")] });
+    drawAll(); drawChart();
+    timer = setInterval(scan, C.scanSec * 1000); setTimeout(scan, 800);
     window.scrollTo(0, 0);
   };
   const stop = () => {
     clearInterval(timer);
     G.log.add({ mode: "algo", kind: "info", sym: "—", side: "", title: B(`Algo durduruldu · ${C.name}`, `Algo stopped · ${C.name}`), why: B(`${positions.length} açık pozisyon stop ve hedef emirleriyle korunmaya devam ediyor.`, `${positions.length} open positions remain protected by their stop and target orders.`), checks: [B("Kullanıcı isteği", "User request")] });
     document.body.classList.remove("term-page"); $("#main").classList.remove("term-main");
-    $("#run").hidden = true; $("#setup").hidden = false;
+    $("#run").hidden = true; $("#setup").hidden = false; drawProfiles();
     G.toast(T("Algo durduruldu. Açık pozisyonların stopları yerinde.", "Algo stopped. Stops on open positions stay in place."));
   };
   $("#start").onclick = start; $("#stop").onclick = stop;
 
-  const push = (k, s, txt) => { feed.unshift({ k, s, txt, t: new Date() }); feed = feed.slice(0, 60); nDec++; if (bt === "feed") drawBottom(); kpis(); };
-  const openRisk = () => positions.reduce((s, p) => s + p.risk, 0);
-  const sideTxt = (s) => (s === "long" ? "Long" : "Short");
-
-  let busy = false;
-  const tick = async () => { if (busy) return; busy = true; try { await tickInner(); } finally { busy = false; } };
-  const tickInner = async () => {
-    // Live mode: marks follow the live Hyperliquid price (streamed by common.js). Sample mode: a symmetric random walk, independent of the user's risk settings.
-    positions.forEach((p) => {
-      if (G.dataMode === "live") p.mark = G.coin(p.sym).p;
-      else p.mark *= 1 + (Math.random() - 0.5) * 0.006;
-      if ((p.side === "long" && p.mark <= p.stop) || (p.side === "short" && p.mark >= p.stop)) p.close = "stop";
-      if ((p.side === "long" && p.mark >= p.target) || (p.side === "short" && p.mark <= p.target)) p.close = "target";
-    });
-    positions.filter((p) => p.close).forEach((p) => {
-      const pnl = p.close === "target" ? p.risk * p.rr : -p.risk; bal += pnl;
-      const what = p.close === "target" ? T("Hedef", "Target") : "Stop";
-      push(p.close === "target" ? "ok" : "no", p.sym, T(`${what} çalıştı · ${pnl > 0 ? "+" : ""}${fmt.money(pnl)} USDC`, `${what} hit · ${pnl > 0 ? "+" : ""}${fmt.money(pnl)} USDC`));
-      G.log.add({ mode: "algo", kind: p.close === "target" ? "ok" : "no", sym: p.sym, side: p.side, title: B(`${C.name} · ${p.sym} ${p.close === "target" ? "hedef" : "stop"} ile kapandı`, `${C.name} · ${p.sym} closed at ${p.close}`), why: B(`Sonuç ${+pnl.toFixed(2)} USDC. Plan dışına çıkılmadı.`, `Result ${+pnl.toFixed(2)} USDC. The plan was followed.`), checks: [p.close === "target" ? B("Hedef emri doldu", "Target order filled") : B("Stop emri doldu", "Stop order filled")] });
-    });
-    positions = positions.filter((p) => !p.close);
-
-    // New scan on real (or sample) candles.
-    const s = C.pairs[Math.floor(Math.random() * C.pairs.length)], c = G.coin(s);
-    const data = await G.getCandles(s, C.tf), last = c.live ? c.p : data.at(-1).close, d = G.avgRange(data) * C.stopAtr;
-    const side = c.f > 0.0015 || c.c < -2 ? "short" : "long"; // funding in % per hour
-    const rr = +(C.rr * (0.75 + Math.random() * (C.rrK - 0.75))).toFixed(1);
-    const r = Math.random();
-    if (r < 0.35) push("info", s, T("Kurulum yok, bekleniyor.", "No setup, waiting."));
-    else if (positions.some((p) => p.sym === s)) push("info", s, T("Bu paritede zaten pozisyon var.", "Already in a position on this pair."));
-    else {
-      // Limits follow the current balance, so position size shrinks after losses and grows after wins.
-      const lim = { ...C, balance: bal }, o = G.buildOrder({ sym: s, side, entry: last, dist: d, rr }, lim);
-      const checks = G.riskGate(o, lim, positions.length, openRisk()), bad = checks.find((x) => !x.ok);
-      if (bad) {
-        push("no", s, `${T("Reddedildi", "Rejected")} · ${G.tx(bad.text)}`);
-        if (bad.id === "rr" && Math.random() < 0.4) G.log.add({ mode: "algo", kind: "no", sym: s, side, title: B(`${C.name} · ${s} reddedildi`, `${C.name} · ${s} rejected`), why: B(`${bad.text.tr}. Emir gönderilmedi.`, `${bad.text.en}. No order sent.`), checks: G.gateLog(checks) });
-        if (bt === "pos") drawBottom(); if (rt === "risk") drawRight();
-        return;
-      }
-      positions.push({ sym: s, side, entry: o.fill, mark: o.fill, stop: o.stop, target: o.target, qty: o.qty, risk: o.riskUsd, rr });
-      push("ok", s, T(`${sideTxt(side)} açıldı · R:R ${fmt.rr(rr)} · risk ${fmt.money(o.riskUsd)} USDC`, `${sideTxt(side)} opened · R:R ${fmt.rr(rr)} · risk ${fmt.money(o.riskUsd)} USDC`));
-      G.log.add({ mode: "algo", kind: "ok", sym: s, side, title: B(`${C.name} · ${s} ${side} açıldı`, `${C.name} · ${s} ${side} opened`), why: B(`Giriş ${o.fill.toPrecision(6)}, stop ${o.stop.toPrecision(6)}, hedef ${o.target.toPrecision(6)}. Büyüklük risk ÷ (giriş − stop) ile hesaplandı.`, `Entry ${o.fill.toPrecision(6)}, stop ${o.stop.toPrecision(6)}, target ${o.target.toPrecision(6)}. Size = risk ÷ (entry − stop).`), checks: G.gateLog(checks) });
-      if (positions.length === 1 || s === sym) { sym = s; drawChart(); }
-      drawWatch();
-    }
-    kpis(); if (bt === "pos") drawBottom(); if (rt === "risk") drawRight();
+  const close = (p, why, exit) => {
+    const pnl = (p.side === "long" ? exit - p.fill : p.fill - exit) * p.qty;
+    bal += pnl;
+    positions = positions.filter((x) => x !== p);
+    cooldown[p.sym] = scans + 3; // skip this market for the next three scans
+    history.unshift({ ...p, exit, why, pnl, r: pnl / p.risk, closedAt: Date.now() });
+    G.log.add({ mode: "algo", kind: pnl >= 0 ? "ok" : "no", sym: p.sym, side: p.side, title: B(`${C.name} · ${p.sym} ${why === "target" ? "hedef" : why === "stop" ? "stop" : "elle"} ile kapandı`, `${C.name} · ${p.sym} closed (${why})`), why: B(`Sonuç ${pnl.toFixed(2)} USDC (${(pnl / p.risk).toFixed(2)}R).`, `Result ${pnl.toFixed(2)} USDC (${(pnl / p.risk).toFixed(2)}R).`), checks: [why === "target" ? B("Hedef emri doldu", "Target order filled") : why === "stop" ? B("Stop emri doldu", "Stop order filled") : B("Kullanıcı kapattı", "Closed by user")] });
+    G.toast(`${pnl >= 0 ? "✅" : "🛑"} <b>${esc(p.sym)}</b> ${why === "target" ? T("hedefte kapandı", "hit target") : why === "stop" ? T("stopta kapandı", "hit stop") : T("kapatıldı", "closed")} · ${pnl >= 0 ? "+" : ""}${fmt.money(pnl)} USDC`);
+    if (p.sym === sym) drawChart();
+    drawAll();
   };
 
-  const upnl = (p) => (p.side === "long" ? p.mark - p.entry : p.entry - p.mark) * p.qty;
-  const kpis = () => {
-    const op = positions.reduce((s, p) => s + upnl(p), 0);
-    $("#k-bal").textContent = fmt.money(bal) + " USDC";
-    $("#k-pnl").innerHTML = `<span class="${G.cls(op)}">${op >= 0 ? "+" : ""}${fmt.usd(op, 2)}</span>`;
-    $("#k-pos").textContent = `${positions.length}/${C.maxPos}`;
-    $("#k-dec").textContent = nDec;
+  // Marks follow the live price every second; sample mode uses a small random walk (labelled as sample data).
+  const mark = () => {
+    if (!C || $("#run").hidden) return;
+    positions.slice().forEach((p) => {
+      const c = G.coin(p.sym);
+      p.mark = G.dataMode === "live" && c ? c.p : p.mark * (1 + (Math.random() - 0.5) * 0.004);
+      if ((p.side === "long" && p.mark <= p.stop) || (p.side === "short" && p.mark >= p.stop)) close(p, "stop", p.stop);
+      else if ((p.side === "long" && p.mark >= p.target) || (p.side === "short" && p.mark <= p.target)) close(p, "target", p.target);
+    });
+    drawLive();
+  };
+  document.addEventListener("glance:tick", mark);
+  setInterval(() => { if (G.dataMode !== "live") mark(); }, 1000);
+
+  const scan = async () => {
+    scans++;
+    for (let i = 0; i < C.pairs.length; i++) {
+      const s = C.pairs[scanI++ % C.pairs.length], c = G.coin(s);
+      if (!c || positions.some((p) => p.sym === s) || (cooldown[s] || 0) > scans) continue;
+      if (positions.length >= C.maxPos) return;
+      const data = await G.getCandles(s, C.tf), side = signal(c, data);
+      if (!side) return; // one market per scan: no setup this time
+      const lim = { ...C, balance: bal }, entry = c.live ? c.p : data.at(-1).close;
+      const o = G.buildOrder({ sym: s, side, entry, dist: G.avgRange(data) * C.stopAtr, rr: C.rr }, lim);
+      const checks = G.riskGate(o, lim, positions.length, openRisk());
+      if (!G.gatePassed(checks)) return;
+      const p = { ...o, mark: o.fill, risk: o.riskUsd, openedAt: Date.now(), barTime: data.at(-1).time };
+      positions.push(p);
+      G.log.add({ mode: "algo", kind: "ok", sym: s, side, title: B(`${C.name} · ${s} ${side} açıldı`, `${C.name} · ${s} ${side} opened`), why: B(`Giriş ${o.fill.toPrecision(6)}, stop ${o.stop.toPrecision(6)}, hedef ${o.target.toPrecision(6)}. Trend kuralı: fiyat ${MA_FAST} ve ${MA_SLOW} mum ortalamalarının ${side === "long" ? "üstünde" : "altında"}.`, `Entry ${o.fill.toPrecision(6)}, stop ${o.stop.toPrecision(6)}, target ${o.target.toPrecision(6)}. Trend rule: price ${side === "long" ? "above" : "below"} its ${MA_FAST}/${MA_SLOW}-candle averages.`), checks: G.gateLog(checks) });
+      G.toast(`⚡ <b>${esc(s)}</b> ${side === "long" ? "LONG" : "SHORT"} · ${T("risk", "risk")} ${fmt.money(o.riskUsd)} USDC`);
+      sym = s; drawChart(); drawAll();
+      return;
+    }
+  };
+
+  // ---------- Drawing ----------
+  const dur = (ms) => { if (ms < 60000) return `${Math.max(1, Math.round(ms / 1000))}${T("sn", "s")}`; const m = Math.round(ms / 60000); return m < 60 ? `${m}${T("dk", "m")}` : m < 1440 ? `${Math.floor(m / 60)}${T("s", "h")} ${m % 60}${T("dk", "m")}` : `${Math.floor(m / 1440)}${T("g", "d")} ${Math.floor((m % 1440) / 60)}${T("s", "h")}`; };
+  const sideTag = (s) => `<span class="side ${s}">${s === "long" ? "▲ LONG" : "▼ SHORT"}</span>`;
+  const progress = (p) => { const span = p.target - p.stop, k = Math.max(0, Math.min(1, (p.mark - p.stop) / span)); return Math.round(k * 100); };
+
+  const drawAll = () => { drawKpis(); drawWatch(); drawStrip(); drawHist(); drawRisk(); };
+  const drawLive = () => { drawKpis(); drawStrip(true); drawZones(); $("#watch").querySelectorAll(".w-row").forEach((r) => { const c = G.coin(r.dataset.s); if (!c) return; r.querySelector("small").textContent = fmt.price(c.p); const e = r.querySelector(".w-chg"); e.textContent = fmt.pct(c.c, 2); e.className = "w-chg " + G.cls(c.c); }); };
+  const drawKpis = () => {
+    const op = positions.reduce((s, p) => s + upnl(p), 0), real = history.reduce((s, h) => s + h.pnl, 0), wins = history.filter((h) => h.pnl > 0).length;
+    $("#kpis").innerHTML = [
+      [T("Bakiye", "Balance"), fmt.money(bal), ""], [T("Açık PnL", "Open PnL"), (op >= 0 ? "+" : "") + fmt.money(op), G.cls(op)],
+      [T("Gerçekleşen", "Realised"), (real >= 0 ? "+" : "") + fmt.money(real), G.cls(real)], [T("Pozisyon", "Positions"), `${positions.length}/${C.maxPos}`, ""],
+      [T("Kazanma", "Win rate"), history.length ? Math.round((wins / history.length) * 100) + "%" : "—", ""],
+    ].map(([k, v, c]) => `<div class="kpi2"><span>${k}</span><b class="${c}">${v}</b></div>`).join("");
   };
   const drawWatch = () => {
-    $("#w-n").textContent = `${C.pairs.length} ${T("parite", "pairs")}`;
-    $("#watch").innerHTML = C.pairs.map((s) => { const c = G.coin(s); return `<tr data-s="${s}" class="${s === sym ? "sel" : ""}"><td><b>${s}</b>${positions.some((p) => p.sym === s) ? ` <span class="tag ok">${T("açık", "open")}</span>` : ""}</td><td class="num">${fmt.price(c.p)}</td><td class="num ${G.cls(c.c)}">${fmt.pct(c.c)}</td></tr>`; }).join("");
-    $("#watch").querySelectorAll("[data-s]").forEach((tr) => (tr.onclick = () => { sym = tr.dataset.s; drawWatch(); drawChart(); drawRight(); }));
+    $("#w-n").textContent = `${C.pairs.length}`;
+    $("#watch").innerHTML = C.pairs.map((s) => {
+      const c = G.coin(s); if (!c) return "";
+      const open = positions.find((p) => p.sym === s), wait = (cooldown[s] || 0) > scans;
+      return `<button type="button" class="w-row${s === sym ? " sel" : ""}" data-s="${esc(s)}">${G.logo(c)}<span class="w-name"><b>${esc(s)}</b><small>${fmt.price(c.p)}</small></span><em class="w-chg ${G.cls(c.c)}">${fmt.pct(c.c, 2)}</em><i class="w-st ${open ? "open" : wait ? "wait" : ""}" title="${open ? T("açık", "open") : wait ? T("bekleme", "cooldown") : T("taranıyor", "scanning")}"></i></button>`;
+    }).join("");
+    $("#watch").querySelectorAll(".w-row").forEach((b) => (b.onclick = () => { sym = b.dataset.s; drawWatch(); drawChart(); drawStrip(); }));
   };
-  const drawTf = () => { $("#tf").innerHTML = ["15m", "1h", "4h", "1d"].map((t) => `<button type="button" class="chip" data-tf="${t}" aria-pressed="${t === tf}">${G.TF_LABEL[t]}</button>`).join(""); $("#tf").querySelectorAll("[data-tf]").forEach((b) => (b.onclick = () => { tf = b.dataset.tf; drawTf(); drawChart(); })); };
-  const drawHead = () => { const c = G.coin(sym); $("#c-sym").textContent = c.inst; $("#c-px").innerHTML = `${fmt.price(c.p)} <span class="${G.cls(c.c)}">${fmt.pct(c.c)}</span>`; };
+  const drawStrip = (liveOnly) => {
+    const box = $("#pos-strip");
+    if (!positions.length) { box.innerHTML = `<div class="pos-empty"><span class="radar" aria-hidden="true"></span>${T("Kurulum aranıyor", "Scanning for setups")} · ${T("her", "every")} ${C.scanSec}${T("sn", "s")}</div>`; return; }
+    if (liveOnly && box.children.length === positions.length && box.querySelector(".pcard")) {
+      positions.forEach((p) => { const el = box.querySelector(`[data-s="${CSS.escape(p.sym)}"]`); if (!el) return; const u = upnl(p); el.querySelector(".pc-pnl").textContent = (u >= 0 ? "+" : "") + fmt.money(u); el.querySelector(".pc-pnl").className = "pc-pnl " + G.cls(u); el.querySelector(".pc-bar i").style.left = progress(p) + "%"; });
+      return;
+    }
+    box.innerHTML = positions.map((p) => { const u = upnl(p), c = G.coin(p.sym); return `<button type="button" class="pcard ${p.side}${p.sym === sym ? " sel" : ""}" data-s="${esc(p.sym)}">
+      <span class="pc-top">${c ? G.logo(c) : ""}<b>${esc(p.sym)}</b>${sideTag(p.side)}</span>
+      <span class="pc-pnl ${G.cls(u)}">${(u >= 0 ? "+" : "") + fmt.money(u)}</span>
+      <span class="pc-bar" title="stop → ${T("hedef", "target")}"><span class="sl">SL</span><i style="left:${progress(p)}%"></i><span class="tp">TP</span></span>
+      <span class="pc-x" data-close="${esc(p.sym)}" role="button" aria-label="${T("Kapat", "Close")}">✕</span></button>`; }).join("");
+    box.querySelectorAll(".pcard").forEach((b) => (b.onclick = (e) => {
+      const x = e.target.closest("[data-close]");
+      if (x) { const p = positions.find((q) => q.sym === x.dataset.close); if (p) close(p, "manual", p.mark); return; }
+      sym = b.dataset.s; drawChart(); drawStrip(); drawWatch();
+    }));
+  };
   const drawChart = () => {
-    const p = positions.find((x) => x.sym === sym);
-    drawHead();
+    const c = G.coin(sym), p = positions.find((x) => x.sym === sym);
+    $("#c-head").innerHTML = c ? `${G.logo(c)} ${esc(c.s)} ${p ? sideTag(p.side) : ""}` : "";
+    $("#c-tf").textContent = G.TF_LABEL[C.tf];
     if (chartRef) chartRef.remove();
-    chartRef = G.chart($("#chart"), sym, tf, p ? [[p.entry, "entry"], [p.stop, "stop"], [p.target, "target"]] : []);
+    const box = $("#chart"), keep = [$("#zones"), $("#pnl-badge")];
+    chartRef = G.chart(box, sym, C.tf, p ? [[p.entry, "entry"], [p.stop, "stop"], [p.target, "target"]] : []);
+    keep.forEach((el) => box.append(el));
+    chartRef.loaded.then(() => {
+      if (p && window.LightweightCharts.createSeriesMarkers) {
+        window.LightweightCharts.createSeriesMarkers(chartRef.series, [{ time: p.barTime, position: p.side === "long" ? "belowBar" : "aboveBar", color: p.side === "long" ? "#21e38b" : "#ff4f6d", shape: p.side === "long" ? "arrowUp" : "arrowDown", text: `${p.side.toUpperCase()} ${fmt.qty(p.qty)}` }]);
+      }
+      const ts = chartRef.chart.timeScale();
+      if (p) { ts.applyOptions({ rightOffset: 24 }); const n = chartRef.series.data().length; ts.setVisibleLogicalRange({ from: n - 120, to: n + 24 }); }
+      ts.subscribeVisibleLogicalRangeChange(drawZones);
+      drawZones();
+    });
+  };
+  // TP and SL zones drawn over the chart from the entry candle to the right edge.
+  const drawZones = () => {
+    const z = $("#zones"), badge = $("#pnl-badge"), p = positions.find((x) => x.sym === sym);
+    if (!p || !chartRef || chartRef.removed) { z.innerHTML = ""; badge.hidden = true; return; }
+    const s = chartRef.series, ts = chartRef.chart.timeScale(), W = $("#chart").clientWidth - chartRef.chart.priceScale("right").width();
+    const y = (v) => s.priceToCoordinate(v), x0 = Math.max(0, ts.timeToCoordinate(p.barTime) ?? 0);
+    const box = (a, b, cls) => { const ya = y(a), yb = y(b); if (ya == null || yb == null) return ""; return `<div class="zone ${cls}" style="left:${x0}px;width:${Math.max(0, W - x0)}px;top:${Math.min(ya, yb)}px;height:${Math.abs(ya - yb)}px"></div>`; };
+    z.innerHTML = box(p.fill, p.target, "tp") + box(p.fill, p.stop, "sl");
+    const u = upnl(p), r = u / p.risk;
+    badge.hidden = false; badge.className = "pnl-badge " + G.cls(u);
+    badge.innerHTML = `<small>${T("Canlı PnL", "Live PnL")}</small><b>${(u >= 0 ? "+" : "") + fmt.money(u)} USDC</b><span>${(r >= 0 ? "+" : "") + r.toFixed(2)}R · ${dur(Date.now() - p.openedAt)}</span>`;
+  };
+  const drawHist = () => {
+    const n = history.length, wins = history.filter((h) => h.pnl > 0), net = history.reduce((s, h) => s + h.pnl, 0);
+    const avg = n ? history.reduce((s, h) => s + (h.closedAt - h.openedAt), 0) / n : 0;
+    $("#hist-sum").innerHTML = [
+      ["📊", T("İşlem", "Trades"), n], ["✅", T("Kâr", "Wins"), wins.length], ["🛑", T("Zarar", "Losses"), n - wins.length],
+      ["💰", T("Net", "Net"), `<span class="${G.cls(net)}">${(net >= 0 ? "+" : "") + fmt.money(net)}</span>`], ["⏱", T("Ort. süre", "Avg time"), n ? dur(avg) : "—"],
+    ].map(([i, k, v]) => `<div><i aria-hidden="true">${i}</i><span>${k}</span><b>${v}</b></div>`).join("");
+    $("#hist").innerHTML = n ? history.map((h) => `<tr><td><b>${esc(h.sym)}</b></td><td>${sideTag(h.side)}</td><td class="num">${fmt.price(h.fill)}</td><td class="num">${fmt.price(h.exit)}</td><td><span class="res ${h.why}">${h.why === "target" ? "🎯 TP" : h.why === "stop" ? "🛑 SL" : "✋ " + T("Elle", "Manual")}</span></td><td class="num ${G.cls(h.pnl)}">${(h.pnl >= 0 ? "+" : "") + fmt.money(h.pnl)}</td><td class="num ${G.cls(h.r)}">${(h.r >= 0 ? "+" : "") + h.r.toFixed(2)}R</td><td class="num">${dur(h.closedAt - h.openedAt)}</td></tr>`).join("")
+      : `<tr><td colspan="8" class="empty">${T("Henüz kapanan işlem yok.", "No closed trades yet.")}</td></tr>`;
+  };
+  const drawRisk = () => {
+    const used = openRisk(), cap = (bal * C.maxOpen) / 100;
+    $("#rbox").innerHTML = `<h3>${T("Risk", "Risk")}</h3><div class="usage">
+      <div class="bar-row"><header><span>${T("Açık risk", "Open risk")}</span><b class="mono">${fmt.money(used)} / ${fmt.money(cap)}</b></header><div class="bar ${used / cap > 0.8 ? "warn" : ""}"><span style="width:${Math.min(100, (used / cap) * 100)}%"></span></div></div>
+      <div class="bar-row"><header><span>${T("Pozisyon", "Positions")}</span><b class="mono">${positions.length} / ${C.maxPos}</b></header><div class="bar"><span style="width:${(positions.length / C.maxPos) * 100}%"></span></div></div></div>
+      <ul class="gate-icons" style="margin-top:12px"><li><i>💰</i>${fmt.pr(C.risk)} · ${fmt.money((bal * C.risk) / 100)} USDC</li><li><i>⚖️</i>${C.rrTxt}</li><li><i>⏱</i>${G.TF_LABEL[C.tf]} · ${T("her", "every")} ${C.scanSec}${T("sn", "s")}</li><li><i>🛑</i>${T("Stop zorunlu", "Stop required")}</li></ul>`;
   };
   document.addEventListener("glance:theme", () => { if (!$("#run").hidden) drawChart(); });
-  document.addEventListener("glance:data", () => { if (!$("#run").hidden) { drawHead(); drawWatch(); if (rt === "ls") drawRight(); } });
-  const drawBottom = () => {
-    const box = $("#bbox");
-    if (bt === "pos") {
-      box.innerHTML = positions.length ? `<div class="table-wrap"><table class="dense"><thead><tr><th>${T("Parite", "Pair")}</th><th>${T("Yön", "Side")}</th><th class="num">${T("Giriş", "Entry")}</th><th class="num">Stop</th><th class="num">${T("Hedef", "Target")}</th><th class="num">R:R</th><th class="num">PnL</th></tr></thead><tbody>${positions.map((p) => { const u = upnl(p); return `<tr><td><b>${p.sym}</b></td><td class="${p.side === "long" ? "up" : "down"}">${sideTxt(p.side)}</td><td class="num">${fmt.price(p.entry)}</td><td class="num down">${fmt.price(p.stop)}</td><td class="num up">${fmt.price(p.target)}</td><td class="num">${fmt.rr(p.rr)}</td><td class="num ${G.cls(u)}">${u >= 0 ? "+" : ""}${fmt.usd(u, 2)}</td></tr>`; }).join("")}</tbody></table></div>` : `<p class="empty">${T("Açık pozisyon yok. Sistem kurulum arıyor.", "No open positions. The system is scanning for setups.")}</p>`;
-    } else {
-      box.innerHTML = `<ul class="feed">${feed.map((f, i) => `<li class="${i === 0 ? "new" : ""}"><time>${f.t.toLocaleTimeString(G.locale, { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false })}</time><span><span class="tag ${f.k}">${f.s}</span>${f.txt}</span></li>`).join("")}</ul>`;
-    }
-  };
-  $("#btabs").querySelectorAll("[data-t]").forEach((b) => (b.onclick = () => { bt = b.dataset.t; $("#btabs").querySelectorAll("[data-t]").forEach((x) => x.setAttribute("aria-selected", x === b)); drawBottom(); }));
-  const drawRight = () => {
-    const box = $("#rbox"), c = G.coin(sym);
-    if (rt === "risk") {
-      const used = openRisk(), cap = (bal * C.maxOpen) / 100;
-      box.innerHTML = `<div class="usage">
-        <div class="bar-row"><header><span>${T("Açık risk", "Open risk")}</span><b class="mono">${fmt.money(used)} / ${fmt.money(cap)} USDC</b></header><div class="bar ${used / cap > 0.8 ? "warn" : ""}"><span style="width:${Math.min(100, (used / cap) * 100)}%"></span></div></div>
-        <div class="bar-row"><header><span>${T("Pozisyon", "Positions")}</span><b class="mono">${positions.length} / ${C.maxPos}</b></header><div class="bar"><span style="width:${(positions.length / C.maxPos) * 100}%"></span></div></div>
-        <dl class="spec"><div><dt>${T("Profil", "Profile")}</dt><dd>${C.name}</dd></div><div><dt>R:R</dt><dd>${C.rrTxt}</dd></div><div><dt>${T("Risk / işlem", "Risk / trade")}</dt><dd>${fmt.pr(C.risk)} · ${fmt.money((bal * C.risk) / 100)} USDC</dd></div><div><dt>${T("Zaman dilimi", "Timeframe")}</dt><dd>${C.tfTxt}</dd></div><div><dt>Stop</dt><dd>${T("zorunlu", "required")}</dd></div><div><dt>${T("API anahtarı", "API key")}</dt><dd>${T("çekim izni yok", "no withdrawals")}</dd></div></dl>
-        <p class="faint" style="font-size:.8rem;margin:0">${T("Üst üste 3 API hatası olursa ya da kayıt zinciri bozulursa sistem kendini durdurur.", "The system halts itself after 3 consecutive API errors or if the log chain breaks.")}</p></div>`;
-    } else if (rt === "liq") {
-      box.innerHTML = `<div class="faint" style="font-size:.8rem;margin-bottom:6px">${c.s} · ${G.heatNote()}</div><div class="heat" id="heat" style="height:300px"></div><div class="heat-legend">${T("az", "low")}<i></i>${T("çok", "high")}</div>`;
-      G.heatmap($("#heat"), sym);
-    } else {
-      const rows = C.pairs.slice(0, 12).map(G.coin).filter(Boolean), max = Math.max(...rows.map((x) => x.oi), 1);
-      box.innerHTML = `<div class="mini-stats"><div><span>${c.s} open interest</span><b>${fmt.big(c.oi)}</b></div><div><span>Funding (1h)</span><b class="${G.cls(-c.f)}">${G.fmtFunding(c.f)}</b></div></div><div class="table-wrap" style="margin-top:10px"><table class="dense"><thead><tr><th>${T("Piyasa", "Market")}</th><th>OI</th><th class="num">Funding</th></tr></thead><tbody>${rows.map((x) => `<tr><td><b>${x.s}</b></td><td>${G.oiBar(x, max)}</td><td class="num ${G.cls(-x.f)}">${G.fmtFunding(x.f)}</td></tr>`).join("")}</tbody></table></div>`;
-    }
-  };
-  $("#rtabs").querySelectorAll("[data-t]").forEach((b) => (b.onclick = () => { rt = b.dataset.t; $("#rtabs").querySelectorAll("[data-t]").forEach((x) => x.setAttribute("aria-selected", x === b)); drawRight(); }));
+  document.addEventListener("glance:data", () => { if (!$("#run").hidden) drawWatch(); });
+  addEventListener("resize", () => { if (!$("#run").hidden) drawZones(); });
 
-  G.ready.then(() => { build(); if (!P[pick]) pick = "mid"; drawProfiles(); });
+  G.ready.then(() => { build(); drawProfiles(); });
 })();

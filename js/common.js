@@ -205,7 +205,7 @@
     const COL = { entry: "#f2a93b", stop: "#f06a66", target: "#2fbf71" };
     const NAME = { entry: T("giriş", "entry"), stop: "stop", target: T("hedef", "target") };
     levels.forEach(([price, k]) => main.createPriceLine({ price, color: COL[k] || "#8796ae", lineWidth: k === "entry" ? 2 : 1, lineStyle: k === "entry" ? 0 : 2, title: NAME[k] || k }));
-    const ref = { chart, removed: false };
+    const ref = { chart, series: main, removed: false };
     ref.loaded = G.getCandles(sym, tf).then((data) => {
       if (ref.removed) return data;
       main.setData(data); vol.setData(data.map((d) => ({ time: d.time, value: d.value, color: d.close >= d.open ? "rgba(47,191,113,.35)" : "rgba(240,106,102,.35)" })));
@@ -351,20 +351,58 @@
 
 
   // ---------- Market cards and category tiles (markets page and home) ----------
-  const ic = (c) => G.esc(c.s.replace(/^k(?=[A-Z])/, "").slice(0, 2));
-  G.marketCard = (c, selected) => `<button type="button" class="mk ic-${c.cat}" data-s="${G.esc(c.s)}" aria-pressed="${!!selected}">
-      <span class="mk-top"><span class="mk-ic">${ic(c)}</span><span class="mk-name"><b>${G.esc(c.s)}</b><small>${G.catName(c.cat)}${c.dex ? " · " + G.esc(c.dex) : ""}</small></span><span class="mk-lev">${c.maxLev || "—"}x</span></span>
+  // Coin logos: CC0 icon set in img/coins (crypto and fiat only). Everything else gets a coloured monogram.
+  const ICONS = new Set("0xbtc 1inch 2give aave abt act actn ada add adx ae aeon aeur agi agrs aion algo amb amp ampl ankr ant ape apex appc ardr arg ark arn arnx ary ast atlas atm atom audr aury auto avax aywa bab bal band bat bay bcbc bcc bcd bch bcio bcn bco bcpt bdl beam bela bix blcn blk block blz bnb bnt bnty booty bos bpt bq brd bsd bsv btc btcd btch btcp btcz btdx btg btm bts btt btx burst bze call cc cdn cdt cenz chain chat chips chsb chz cix clam cloak cmm cmt cnd cnx cny cob colx comp coqui cred crpt crv crw cs ctr ctxc cvc d dai dash dat data dbc dcn dcr deez dent dew dgb dgd dlt dnt dock doge dot drgn drop dta dth dtr ebst eca edg edo edoge ela elec elf elix ella emb emc emc2 eng enj entrp eon eop eos eqli equa etc eth ethos etn etp eur evx exmo exp fair fct fida fil fjc fldc flo flux fsn ftc fuel fun game gas gbp gbx gbyte generic gin glxt gmr gmt gno gnt gold grc grin grs grt gsc gto gup gusd gvt gxs gzr hight hns hodl hot hpb hsr ht html huc husd hush icn icp icx ignis ilk ink ins ion iop iost iotx iq itc jnt jpy kcs kin klown kmd knc krb ksm lbc lend leo link lkk loom lpt lrc lsk ltc lun maid mana matic max mcap mco mda mds med meetone mft miota mith mkr mln mnx mnz moac mod mona msr mth mtl music mzc nano nas nav ncash ndz nebl neo neos neu nexo ngc nio nkn nlc2 nlg nmc nmr npxs ntbc nuls nxs nxt oax ok omg omni one ong ont oot ost ox oxt oxy part pasc pasl pax paxg pay payx pink pirl pivx plr poa poe polis poly pot powr ppc ppp ppt pre prl pungo pura qash qiwi qlc qnt qrl qsp qtum r rads rap ray rcn rdd rdn ren rep repv2 req rhoc ric rise rlc rpx rub rvn ryo safe safemoon sai salt san sand sbd sberbank sc ser shift sib sin skl sky slr sls smart sngls snm snt snx soc sol spacehbit spank sphtx srn stak start steem storj storm stox stq strat stx sub sumo sushi sys taas tau tbx tel ten tern tgch theta tix tkn tks tnb tnc tnt tomo tpay trig trtl trx tusd tzc ubq uma uni unity usd usdc usdt utk veri vet via vib vibe vivo vrc vrsc vtc vtho wabi wan waves wax wbtc wgr wicc wings wpr wtc x xas xbc xbp xby xcp xdn xem xin xlm xmcc xmg xmo xmr xmy xp xpa xpm xpr xrp xsg xtz xuc xvc xvg xzc yfi yoyow zcl zec zel zen zest zil zilla zrx".split(" "));
+  const base = (s) => s.replace(/^k(?=[A-Z])/, "").toLowerCase();
+  G.logo = (c) => {
+    const k = base(c.s);
+    if ((c.cat === "crypto" || c.cat === "fx") && ICONS.has(k)) return `<span class="logo ic-${c.cat}"><img src="img/coins/${k}.svg" alt="" loading="lazy"></span>`;
+    return `<span class="logo mono-logo ic-${c.cat}">${G.esc(base(c.s).toUpperCase().slice(0, 2))}</span>`;
+  };
+  const chg = (c, big) => `<span class="chg ${big ? "big " : ""}${G.cls(c.c)}">${c.c >= 0 ? "▲" : "▼"} ${G.fmt.pct(Math.abs(c.c)).replace("+", "")}</span>`;
+  G.chg = chg;
+  G.marketCard = (c, selected) => `<button type="button" class="mk ic-${c.cat}${Math.abs(c.c) >= 5 ? " hot" : ""}" data-s="${G.esc(c.s)}" aria-pressed="${!!selected}" title="${G.esc(c.s)} · ${G.catName(c.cat)}">
+      <span class="mk-top">${G.logo(c)}<span class="mk-lev">${c.maxLev || "—"}x</span></span>
+      <span class="mk-sym">${G.esc(c.s)}</span>
       <span class="mk-px">${G.fmt.price(c.p)}</span>
-      <span class="mk-row"><span class="chg ${G.cls(c.c)}">${G.fmt.pct(c.c)}</span><span>Vol <b>${G.fmt.big(c.v)}</b></span></span>
-      <span class="mk-row"><span>Funding <b class="${G.cls(-c.f)}">${G.fmtFunding(c.f)}</b></span><span>OI <b>${G.fmt.big(c.oi)}</b></span></span></button>`;
-  // Repaint prices inside already-drawn cards without rebuilding them.
-  G.refreshCards = (root) => root.querySelectorAll(".mk[data-s]").forEach((el) => {
-    const c = G.coin(el.dataset.s); if (!c) return;
-    const px = el.querySelector(".mk-px"), txt = G.fmt.price(c.p);
+      ${chg(c, true)}
+      <span class="spark" data-s="${G.esc(c.s)}"></span>
+      <span class="mk-shine" aria-hidden="true"></span></button>`;
+  G.rowItem = (c) => `<a class="row-item" href="piyasa.html#${c.cat}" data-s="${G.esc(c.s)}">${G.logo(c)}<b>${G.esc(c.s)}</b><span class="mk-px">${G.fmt.price(c.p)}</span>${chg(c)}</a>`;
+  // Repaint prices inside already-drawn cards and rows without rebuilding them.
+  G.refreshCards = (root) => root.querySelectorAll("[data-s]").forEach((el) => {
+    const c = G.coin(el.dataset.s), px = el.querySelector(".mk-px"); if (!c || !px) return;
+    const txt = G.fmt.price(c.p);
     if (px.textContent !== txt) { px.classList.remove("flash-up", "flash-down"); void px.offsetWidth; px.classList.add(c.p >= (el._p || c.p) ? "flash-up" : "flash-down"); px.textContent = txt; }
     el._p = c.p;
-    const chg = el.querySelector(".chg"); chg.textContent = G.fmt.pct(c.c); chg.className = "chg " + G.cls(c.c);
+    const ch = el.querySelector(".chg"); if (ch) ch.outerHTML = chg(c, ch.classList.contains("big"));
   });
+  // 24h sparklines from 1h candles, fetched once per market and cached.
+  const sparkCache = {};
+  const sparkSvg = (data) => {
+    const v = data.map((d) => d.close), lo = Math.min(...v), hi = Math.max(...v), W = 120, H = 34, k = hi > lo ? H / (hi - lo) : 0;
+    const pts = v.map((x, i) => `${((i / (v.length - 1)) * W).toFixed(1)},${(H - (x - lo) * k).toFixed(1)}`).join(" ");
+    const up = v.at(-1) >= v[0], col = up ? "var(--safe)" : "var(--risky)", id = "g" + Math.random().toString(36).slice(2, 8);
+    return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${col}" stop-opacity=".35"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient></defs><polygon points="0,${H} ${pts} ${W},${H}" fill="url(#${id})"/><polyline points="${pts}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>`;
+  };
+  G.fillSparks = async (root, max = 16) => {
+    const els = [...root.querySelectorAll(".spark[data-s]:empty")].slice(0, max);
+    for (const el of els) {
+      const s = el.dataset.s;
+      try {
+        if (!sparkCache[s]) sparkCache[s] = G.getCandles(s, "1h").then((d) => d.slice(-24));
+        const d = await sparkCache[s];
+        if (d.length > 2) el.innerHTML = sparkSvg(d);
+      } catch {}
+    }
+  };
+  // Cards tilt towards the pointer.
+  document.addEventListener("pointermove", (e) => {
+    const el = e.target.closest && e.target.closest(".mk, .spot"); if (!el) return;
+    const r = el.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
+    el.style.setProperty("--ry", (x * 10).toFixed(2) + "deg"); el.style.setProperty("--rx", (-y * 10).toFixed(2) + "deg");
+  });
+  document.addEventListener("pointerout", (e) => { const el = e.target.closest && e.target.closest(".mk, .spot"); if (el && !el.contains(e.relatedTarget)) { el.style.removeProperty("--rx"); el.style.removeProperty("--ry"); } });
   G.catTiles = (sel) => {
     const all = G.COINS, mover = (list) => [...list].sort((a, b) => Math.abs(b.c) - Math.abs(a.c))[0];
     const tile = (id, name, glyph, list) => { const m = mover(list); return `<button type="button" class="cat-tile ct-${id}" data-cat="${id}" aria-pressed="${sel === id}"><span class="glyph">${glyph}</span><span><b>${name}</b><small>${list.length} ${T("piyasa", list.length === 1 ? "market" : "markets")}</small></span>${m ? `<span class="mover">${G.esc(m.s)} ${G.fmt.pct(m.c, 1)}</span>` : ""}</button>`; };

@@ -496,7 +496,6 @@ tr.sel td { background: rgba(242, 169, 59, 0.08); }
 .sec-row:focus-visible { outline: 3px solid var(--amber); outline-offset: -3px; }
 .sec-row.conflict th, .sec-row.conflict td { box-shadow: inset 0 2px 0 var(--caution), inset 0 -2px 0 var(--caution); }
 .conflict-note { color: var(--caution); font-size: 0.75rem; font-weight: 600; }
-.timos-col { background: rgba(242, 169, 59, 0.06); font-weight: 600; }
 .src-h { display: inline-flex; gap: 4px; align-items: center; }
 .src-h .icon { width: 16px; height: 16px; }
 .src-note { font-size: 0.7rem; text-transform: none; letter-spacing: 0; font-weight: 500; }

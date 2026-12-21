@@ -14,7 +14,7 @@
 <body data-page="asistan">
 <main id="main" tabindex="-1">
   <div class="page-head">
-    <div><h1 data-tr="Asistan">Assistant</h1><p class="muted" data-tr="Planını seç, ajan veriye bakıp önersin. Emir senin onayınla gider.">Pick your plan, let the agent read the market and propose. Orders go out only with your approval.</p></div>
+    <div><h1 data-tr="Asistan">Assistant</h1><p class="muted" data-tr="Planla · ajan önersin · sen onayla">Plan · the agent proposes · you approve</p></div>
     <span class="badge badge-ok" data-tr="Yarı otomatik">Semi-automatic</span>
   </div>
   <div class="asst-grid">
@@ -55,7 +55,12 @@
       </section>
       <section class="card">
         <div class="card-head"><h2 data-tr="Risk kapısı">Risk gate</h2></div>
-        <p class="muted" style="margin:0;font-size:.88rem" data-tr="Ajanın önerisi emre dönüşmeden önce kod şunları kontrol eder: stop var mı, R:R planın altında mı, işlem başına ve toplam risk sınırların aşılıyor mu, açık pozisyon sayısı dolu mu. Sınırları sen belirlersin; kontrol, onay anında güncel ayarlarınla yeniden yapılır. Biri bile tutmazsa emir gitmez.">Before a proposal becomes an order, code checks: is there a stop, is R:R below your plan, are your per-trade and total risk limits exceeded, are open positions full. You set the limits, and they are checked again with your current settings when you approve. If any check fails, no order is sent.</p>
+        <ul class="gate-icons">
+          <li><i aria-hidden="true">🛑</i><span data-tr="Stop zorunlu">Stop required</span></li>
+          <li><i aria-hidden="true">⚖️</i><span data-tr="R:R planına uygun">R:R meets your plan</span></li>
+          <li><i aria-hidden="true">💰</i><span data-tr="Risk sınırın içinde">Risk within your limit</span></li>
+          <li><i aria-hidden="true">📦</i><span data-tr="Pozisyon sayısı uygun">Position count OK</span></li>
+        </ul>
       </section>
     </div>
   </div>

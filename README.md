@@ -1,3 +1,34 @@
+# GLANCE
+
+Two-mode AI-assisted trading agent on Hyperliquid (TED University CMPE 491/492).
+
+- Live demo: https://cagilsayan14-cell.github.io/Glance/
+- Team rules and architecture: `CLAUDE.md` · Trading concepts and formulas: `docs/domain.md` · Tasks: `docs/tasks.md`
+
+## Development
+
+Requires Node.js 22 and pnpm (`corepack enable`).
+
+```bash
+pnpm install
+pnpm test        # all packages
+pnpm typecheck
+pnpm hl:smoke    # live, read-only check against the Hyperliquid API
+```
+
+## Packages
+
+| Path | What |
+|---|---|
+| `packages/shared` | Shared domain types |
+| `packages/hyperliquid` | Hyperliquid read-only market data client |
+| `apps/api` | NestJS backend (coming) |
+| `apps/web` | React frontend (coming) |
+
+The repo root still serves the original static demo through GitHub Pages until `apps/web` replaces it.
+
+---
+
 # GLANCE demo
 
 Clickable demo of GLANCE, a two-mode AI trading agent (Assistant + Algo trading). English by default, Turkish via the TR button.

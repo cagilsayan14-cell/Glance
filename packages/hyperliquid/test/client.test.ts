@@ -53,6 +53,13 @@ describe("getMarkets", () => {
     expect(markets[1]!.snapshot.change24hPct).toBe("-1");
   });
 
+  it("rounds open interest float noise to the size precision", async () => {
+    const noisy = structuredClone(mainMeta) as typeof mainMeta;
+    (noisy[1] as { openInterest: string }[])[0]!.openInterest = "4715449.2400000002";
+    const { fn } = fakeFetch((b) => (b.type === "metaAndAssetCtxs" ? { status: 200, json: noisy } : fixtures(b)));
+    expect((await client(fn).getMarkets())[0]!.snapshot.openInterest).toBe("4715449.24");
+  });
+
   it("keeps delisted flags and handles a zero previous price", async () => {
     const { fn } = fakeFetch(fixtures);
     const old = (await client(fn).getMarkets())[2]!;

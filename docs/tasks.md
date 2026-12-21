@@ -23,7 +23,7 @@ TypeScript everywhere, pnpm workspaces.
 **Çağıl**
 - [x] `packages/shared`: shared domain types (`Instrument`, `Market`, `MarketSnapshot`, `Candle`, `MarketDataProvider`)
 - [x] `packages/hyperliquid`: read-only client (DEX list incl. HIP-3, markets with mark price, funding, OI, 24h change, candles) with tests
-- [ ] Run `pnpm hl:smoke` against the live API and fix anything the real responses reveal
+- [x] Run `pnpm hl:smoke` against the live API (10 perp DEXes, 588 markets, 197 HIP-3; candles for crypto and HIP-3 OK)
 - [ ] WebSocket subscriptions (mark prices, candles) in `packages/hyperliquid`
 - [ ] Testnet setup: fund a test address so the faucet works
 

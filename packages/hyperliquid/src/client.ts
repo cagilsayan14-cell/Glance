@@ -98,7 +98,7 @@ export class HyperliquidInfoClient implements MarketDataProvider {
         onlyIsolated: asset.onlyIsolated ?? false,
         isDelisted: asset.isDelisted ?? false,
       };
-      out.push({ instrument, snapshot: toSnapshot(coin, ctx, time) });
+      out.push({ instrument, snapshot: toSnapshot(coin, ctx, time, asset.szDecimals) });
     });
     return out;
   }
@@ -122,7 +122,7 @@ export class HyperliquidInfoClient implements MarketDataProvider {
   }
 }
 
-function toSnapshot(coin: string, ctx: RawMetaAndAssetCtxs[1][number], time: TimestampMs): MarketSnapshot {
+function toSnapshot(coin: string, ctx: RawMetaAndAssetCtxs[1][number], time: TimestampMs, szDecimals: number): MarketSnapshot {
   return {
     coin,
     markPx: ctx.markPx,
@@ -131,7 +131,8 @@ function toSnapshot(coin: string, ctx: RawMetaAndAssetCtxs[1][number], time: Tim
     prevDayPx: ctx.prevDayPx,
     change24hPct: changePct(ctx.markPx, ctx.prevDayPx),
     dayNtlVlm: ctx.dayNtlVlm,
-    openInterest: ctx.openInterest,
+    // The API can send float noise such as "4715449.2400000002"; OI is in coin units, so round to the size precision.
+    openInterest: new Decimal(ctx.openInterest).toDecimalPlaces(szDecimals).toString(),
     fundingHourly: ctx.funding,
     premium: ctx.premium ?? null,
     time,

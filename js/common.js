@@ -170,9 +170,9 @@
     return out;
   };
   const cache = {};
-  G.getCandles = async (sym, tf) => {
+  G.getCandles = async (sym, tf, maxAge = 60000) => {
     const key = sym + tf, m = G.coin(sym);
-    if (cache[key] && Date.now() - cache[key].at < 60000) return cache[key].data;
+    if (cache[key] && Date.now() - cache[key].at < maxAge) return cache[key].data;
     if (G.dataMode === "live" && m && m.live) {
       try {
         const now = Date.now(), d = await G.hl({ type: "candleSnapshot", req: { coin: m.coin, interval: tf, startTime: now - 200 * TF[tf] * 1000, endTime: now } });
@@ -193,22 +193,23 @@
     const chart = LC.createChart(box, {
       autoSize: true,
       layout: { background: { type: "solid", color: "transparent" }, textColor: css("--muted"), fontFamily: "system-ui, sans-serif" },
-      grid: { vertLines: { color: "rgba(120,130,160,.16)" }, horzLines: { color: "rgba(120,130,160,.16)" } },
+      grid: { vertLines: { color: css("--chart-grid") }, horzLines: { color: css("--chart-grid") } },
       rightPriceScale: { borderColor: "rgba(120,130,160,.4)" },
       timeScale: { borderColor: "rgba(120,130,160,.4)", timeVisible: tf !== "1d" },
       localization: { locale: LOC },
       crosshair: { mode: 0 },
     });
-    const main = chart.addSeries(LC.CandlestickSeries, { upColor: "#2fbf71", downColor: "#f06a66", borderVisible: false, wickUpColor: "#2fbf71", wickDownColor: "#f06a66", priceFormat: { type: "price", precision: dec, minMove: 1 / 10 ** dec } });
+    const UP = css("--up"), DN = css("--down");
+    const main = chart.addSeries(LC.CandlestickSeries, { upColor: UP, downColor: DN, borderVisible: false, wickUpColor: UP, wickDownColor: DN, priceFormat: { type: "price", precision: dec, minMove: 1 / 10 ** dec } });
     const vol = chart.addSeries(LC.HistogramSeries, { priceScaleId: "vol", priceFormat: { type: "volume" }, lastValueVisible: false, priceLineVisible: false, color: "rgba(120,130,160,.35)" });
     chart.priceScale("vol").applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
-    const COL = { entry: "#f2a93b", stop: "#f06a66", target: "#2fbf71" };
+    const COL = { entry: css("--gold"), stop: DN, target: UP };
     const NAME = { entry: T("giriş", "entry"), stop: "stop", target: T("hedef", "target") };
     levels.forEach(([price, k]) => main.createPriceLine({ price, color: COL[k] || "#8796ae", lineWidth: k === "entry" ? 2 : 1, lineStyle: k === "entry" ? 0 : 2, title: NAME[k] || k }));
     const ref = { chart, series: main, removed: false };
     ref.loaded = G.getCandles(sym, tf).then((data) => {
       if (ref.removed) return data;
-      main.setData(data); vol.setData(data.map((d) => ({ time: d.time, value: d.value, color: d.close >= d.open ? "rgba(47,191,113,.35)" : "rgba(240,106,102,.35)" })));
+      main.setData(data); vol.setData(data.map((d) => ({ time: d.time, value: d.value, color: (d.close >= d.open ? UP : DN) + "55" })));
       chart.timeScale().fitContent();
       // The last candle follows the live price between candle refreshes.
       const last = { ...data.at(-1) };

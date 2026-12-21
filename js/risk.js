@@ -18,8 +18,8 @@
     risk: T("İşlem başına risk (%)", "Risk per trade (%)"),
     maxOpen: T("Toplam açık risk (%)", "Total open risk (%)"),
     maxPos: T("En fazla pozisyon", "Max positions"),
-    rr: T("En az R:R (1:x)", "Min R:R (1:x)"),
-    stopAtr: T("Stop mesafesi (× mum aralığı)", "Stop distance (× candle range)"),
+    rr: T("Minimum R:R (1:x)", "Min R:R (1:x)"),
+    stopAtr: T("Stop mesafesi (ort. mum aralığı ×)", "Stop distance (× candle range)"),
   };
   const clean = (k, v, fallback) => {
     const n = typeof v === "number" ? v : parseFloat(v), [lo, hi, d] = LIMITS[k];
@@ -41,9 +41,9 @@
 
   const note = (r) => {
     const per = fmt.money((r.balance * r.risk) / 100), total = fmt.money((r.balance * r.maxOpen) / 100), five = fmt.pr(Math.min(100, r.risk * 5));
-    return T(`İşlem başına ${per} USDC, toplamda en fazla ${total} USDC risk. Üst üste 5 kayıp bakiyenin yaklaşık ${five} kadarı. Stop zorunlu.`,
+    return T(`İşlem başına ${per} USDC, toplamda en fazla ${total} USDC risk. Art arda 5 zararın bakiyeye etkisi: yaklaşık ${five}. Stop-loss zorunludur.`,
       `${per} USDC risk per trade, ${total} USDC at most in total. Five losses in a row cost about ${five} of your balance. Stop required.`)
-      + (r.maxOpen < r.risk ? ` <b class="down">${T("Toplam açık risk, işlem başına riskten küçük: hiçbir emir geçmez.", "Total open risk is below risk per trade: no order can pass.")}</b>` : "");
+      + (r.maxOpen < r.risk ? ` <b class="down">${T("Toplam açık risk, işlem başına riskten küçük olduğu için hiçbir emir geçemez.", "Total open risk is below risk per trade: no order can pass.")}</b>` : "");
   };
   // Only the edited value and the note are repainted, so focus and pending clicks are not lost.
   G.riskEditor = (box, scope, onChange) => {

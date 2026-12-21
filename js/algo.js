@@ -8,10 +8,10 @@
   const build = () => {
     const byVol = G.COINS.map((c) => c.s);
     P = {
-      hi: { name: T("Yüksek risk", "High risk"), art: "🔥", lvl: 4, desc: T("Kısa vade, geniş piyasa listesi, eşik 70.", "Short-term, wide market list, threshold 70."), pairsTxt: T("Hacimde ilk 20", "Top 20 by volume"), pairs: byVol.slice(0, 20), tf: "15m", scanSec: 10, minScore: 70 },
-      mid: { name: T("Orta risk", "Medium risk"), art: "⚖️", lvl: 3, desc: T("Swing işlemler, büyük piyasalar.", "Swing trades on major markets."), pairsTxt: T("Hacimde ilk 10", "Top 10 by volume"), pairs: byVol.slice(0, 10), tf: "1h", scanSec: 20, minScore: 75 },
-      lo: { name: T("Düşük risk", "Low risk"), art: "🛡️", lvl: 2, desc: T("Sadece BTC ve ETH, uzun vade, az işlem.", "BTC and ETH only, long-term, few trades."), pairsTxt: "BTC, ETH", pairs: ["BTC", "ETH"], tf: "4h", scanSec: 30, minScore: 80 },
-      man: { name: T("Manuel", "Manual"), art: "🛠️", lvl: 0, desc: T("Piyasaları ve kuralları sen seç.", "You pick the markets and the rules."), manual: true, scanSec: 20, minScore: 75 },
+      hi: { name: T("Yüksek risk", "High risk"), art: "🔥", lvl: 4, desc: T("Kısa vadeli işlemler, geniş piyasa listesi.", "Short-term, wide market list, threshold 70."), pairsTxt: T("Hacme göre ilk 20", "Top 20 by volume"), pairs: byVol.slice(0, 20), tf: "15m", scanSec: 10, minScore: 70 },
+      mid: { name: T("Orta risk", "Medium risk"), art: "⚖️", lvl: 3, desc: T("Birkaç gün süren işlemler, yüksek hacimli piyasalar.", "Swing trades on major markets."), pairsTxt: T("Hacme göre ilk 10", "Top 10 by volume"), pairs: byVol.slice(0, 10), tf: "1h", scanSec: 20, minScore: 75 },
+      lo: { name: T("Düşük risk", "Low risk"), art: "🛡️", lvl: 2, desc: T("Yalnızca BTC ve ETH; uzun vadeli, seçici işlemler.", "BTC and ETH only, long-term, few trades."), pairsTxt: "BTC, ETH", pairs: ["BTC", "ETH"], tf: "4h", scanSec: 30, minScore: 80 },
+      man: { name: T("Manuel", "Manual"), art: "🛠️", lvl: 0, desc: T("Piyasaları ve risk kurallarını kendin belirle.", "You pick the markets and the rules."), manual: true, scanSec: 20, minScore: 75 },
     };
   };
   const drawProfiles = () => {
@@ -23,8 +23,8 @@
         <span class="pt-meter">${[1, 2, 3, 4].map((i) => `<i class="${i <= p.lvl ? "on" : ""}"></i>`).join("")}</span>
         <span class="pt-more">
           <span class="pt-desc">${p.desc}</span>
-          <span class="pt-chips">${p.manual ? `<span>${T("Senin kuralların", "Your rules")}</span>` : `<span>⏱ ${G.TF_LABEL[p.tf]}</span><span>⭐ ${p.minScore}+</span><span>🎯 ${p.pairsTxt}</span><span>💰 ${fmt.pr(r.risk)}</span><span>⚖️ ${fmt.rr(r.rr)}</span>`}</span>
-          <span class="pt-go">${T("Seç ve ayarla →", "Pick and tune →")}</span>
+          <span class="pt-chips">${p.manual ? `<span>${T("Kendi kuralların", "Your rules")}</span>` : `<span>⏱ ${G.TF_LABEL[p.tf]}</span><span>⭐ ${p.minScore}+</span><span>🎯 ${p.pairsTxt}</span><span>💰 ${fmt.pr(r.risk)}</span><span>⚖️ ${fmt.rr(r.rr)}</span>`}</span>
+          <span class="pt-go">${T("Seç ve yapılandır →", "Pick and tune →")}</span>
         </span></button>`;
     }).join("");
     $("#profiles").querySelectorAll("[data-p]").forEach((b) => (b.onclick = () => openSheet(b.dataset.p)));
@@ -68,12 +68,12 @@
     const cl = data.map((d) => d.close), e20 = ema(cl, 20), e50 = ema(cl, 50), atr = G.avgRange(data);
     const h = htf.map((d) => d.close), h20 = ema(h, 20).at(-1), h50 = ema(h, 50).at(-1);
     const dir = e20.at(-1) > e50.at(-1) ? 1 : -1, side = dir > 0 ? "long" : "short";
-    if ((h20 > h50 ? 1 : -1) !== dir) return { side, pts: 0, why: T("Üst zaman dilimi ters", "Higher timeframe disagrees") };
+    if ((h20 > h50 ? 1 : -1) !== dir) return { side, pts: 0, why: T("Üst zaman diliminde trend ters yönde", "Higher timeframe disagrees") };
     const gap = Math.abs(e20.at(-1) - e50.at(-1)) / atr;
-    if (gap < 0.25) return { side, pts: 0, why: T("Trend yok (yatay)", "No trend (choppy)") };
+    if (gap < 0.25) return { side, pts: 0, why: T("Belirgin bir trend yok", "No trend (choppy)") };
     const last = c.live ? c.p : cl.at(-1), ext = ((last - e20.at(-1)) * dir) / atr;
-    if (ext > 1.5) return { side, pts: 0, why: T("Fiyat kaçmış, kovalamıyoruz", "Price extended, no chasing") };
-    if (ext < -1) return { side, pts: 0, why: T("Fiyat ortalamanın ters tarafında", "Price on the wrong side of EMA20") };
+    if (ext > 1.5) return { side, pts: 0, why: T("Fiyat ortalamadan fazla uzaklaştı", "Price extended, no chasing") };
+    if (ext < -1) return { side, pts: 0, why: T("Fiyat EMA20'nin ters tarafında", "Price on the wrong side of EMA20") };
     const k1 = data.at(-2), k0 = data.at(-3); // last closed candle and the one before it
     let pts = 15; // higher timeframe agrees
     pts += gap >= 1 ? 25 : gap >= 0.5 ? 20 : 10;
@@ -85,7 +85,7 @@
     // Stop beyond the last 10-candle swing, at least stopAtr × range, at most 3 × range.
     const swing = dir > 0 ? Math.min(...data.slice(-10).map((d) => d.low)) : Math.max(...data.slice(-10).map((d) => d.high));
     const dist = Math.max(C.stopAtr * atr, Math.abs(last - swing) + 0.2 * atr);
-    if (dist > 3 * atr) return { side, pts: 0, why: T("Stop çok uzak", "Stop too far") };
+    if (dist > 3 * atr) return { side, pts: 0, why: T("Stop mesafesi çok geniş", "Stop too far") };
     return { side, pts: Math.max(0, Math.min(100, pts)), dist, entry: last, barTime: data.at(-1).time };
   };
   const upnl = (p) => (p.side === "long" ? p.mark - p.fill : p.fill - p.mark) * p.qty;
@@ -96,8 +96,8 @@
     sym = C.pairs[0]; positions = []; history = []; bal = C.balance; cooldown = {}; scans = 0; scores = {}; best = null; focus = null;
     document.body.classList.add("term-page"); $("#main").classList.add("term-main");
     $("#setup").hidden = true; $("#run").hidden = false;
-    $("#run-title").textContent = `${P[pick].art} ${C.name} · ${G.dataMode === "live" ? T("canlı fiyat · paper", "live prices · paper") : T("örnek veri · paper", "sample data · paper")}`;
-    G.log.add({ mode: "algo", kind: "info", sym: "—", side: "", title: B(`Algo başlatıldı · ${C.name}`, `Algo started · ${C.name}`), why: B(`${C.pairs.length} piyasa, bakiye ${C.balance} USDC, fırsat eşiği ${C.minScore}, R:R en az 1:${C.rr}, işlem başına risk %${C.risk}, en fazla ${C.maxPos} pozisyon.`, `${C.pairs.length} markets, balance ${C.balance} USDC, setup threshold ${C.minScore}, min R:R 1:${C.rr}, ${C.risk}% risk per trade, max ${C.maxPos} positions.`), checks: [B("Kişisel risk ayarları yüklendi", "Personal risk settings loaded"), B("Stop zorunlu", "Stop required")] });
+    $("#run-title").textContent = `${P[pick].art} ${C.name} · ${G.dataMode === "live" ? T("canlı fiyat · sanal hesap", "live prices · paper account") : T("örnek veri · sanal hesap", "sample data · paper account")}`;
+    G.log.add({ mode: "algo", kind: "info", sym: "—", side: "", title: B(`Algo başlatıldı · ${C.name}`, `Algo started · ${C.name}`), why: B(`${C.pairs.length} piyasa, bakiye ${C.balance} USDC, fırsat eşiği ${C.minScore}, R:R en az 1:${C.rr}, işlem başına risk %${C.risk}, en fazla ${C.maxPos} pozisyon.`, `${C.pairs.length} markets, balance ${C.balance} USDC, setup threshold ${C.minScore}, min R:R 1:${C.rr}, ${C.risk}% risk per trade, max ${C.maxPos} positions.`), checks: [B("Kişisel risk ayarları yüklendi", "Personal risk settings loaded"), B("Zorunlu stop-loss", "Stop required")] });
     drawAll(); drawGrid();
     timer = setInterval(scan, C.scanSec * 1000); setTimeout(scan, 800);
     window.scrollTo(0, 0);
@@ -108,7 +108,7 @@
     tiles.forEach((t) => t.ref && t.ref.remove()); tiles = [];
     document.body.classList.remove("term-page"); $("#main").classList.remove("term-main");
     $("#run").hidden = true; $("#setup").hidden = false; drawProfiles();
-    G.toast(T("Algo durduruldu. Açık pozisyonların stopları yerinde.", "Algo stopped. Stops on open positions stay in place."));
+    G.toast(T("Algo durduruldu. Açık pozisyonların stop emirleri yerinde duruyor.", "Algo stopped. Stops on open positions stay in place."));
   };
   $("#start").onclick = start; $("#stop").onclick = stop;
 
@@ -159,7 +159,7 @@
         const checks = G.riskGate(o, lim, positions.length, openRisk());
         if (!G.gatePassed(checks)) continue;
         positions.push({ ...o, mark: o.fill, risk: o.riskUsd, openedAt: Date.now(), barTime: r.barTime, score: r.pts });
-        G.log.add({ mode: "algo", kind: "ok", sym: s, side: r.side, title: B(`${C.name} · ${s} ${r.side} açıldı · puan ${r.pts}`, `${C.name} · ${s} ${r.side} opened · score ${r.pts}`), why: B(`Giriş ${o.fill.toPrecision(6)}, stop ${o.stop.toPrecision(6)} (son 10 mumun ${r.side === "long" ? "dibinin altı" : "tepesinin üstü"}), hedef ${o.target.toPrecision(6)}. Üst zaman dilimi aynı yönde, EMA20'ye geri çekilmede giriş.`, `Entry ${o.fill.toPrecision(6)}, stop ${o.stop.toPrecision(6)} (beyond the 10-candle swing), target ${o.target.toPrecision(6)}. Higher timeframe agrees, entry on a pullback to EMA20.`), checks: G.gateLog(checks) });
+        G.log.add({ mode: "algo", kind: "ok", sym: s, side: r.side, title: B(`${C.name} · ${s} ${r.side} açıldı (puan: ${r.pts})`, `${C.name} · ${s} ${r.side} opened · score ${r.pts}`), why: B(`Giriş ${o.fill.toPrecision(6)}, stop ${o.stop.toPrecision(6)} (son 10 mumun ${r.side === "long" ? "dibinin altı" : "tepesinin üstü"}), hedef ${o.target.toPrecision(6)}. Üst zaman dilimi aynı yönde, EMA20'ye geri çekilmede giriş.`, `Entry ${o.fill.toPrecision(6)}, stop ${o.stop.toPrecision(6)} (beyond the 10-candle swing), target ${o.target.toPrecision(6)}. Higher timeframe agrees, entry on a pullback to EMA20.`), checks: G.gateLog(checks) });
         G.toast(`⚡ <b>${esc(s)}</b> ${r.side === "long" ? "LONG" : "SHORT"} · ${T("puan", "score")} ${r.pts}`);
         break;
       }
@@ -183,8 +183,8 @@
     const op = positions.reduce((s, p) => s + upnl(p), 0), real = history.reduce((s, h) => s + h.pnl, 0), wins = history.filter((h) => h.pnl > 0).length;
     $("#kpis").innerHTML = [
       [T("Bakiye", "Balance"), fmt.money(bal), ""], [T("Açık PnL", "Open PnL"), (op >= 0 ? "+" : "") + fmt.money(op), G.cls(op)],
-      [T("Gerçekleşen", "Realised"), (real >= 0 ? "+" : "") + fmt.money(real), G.cls(real)], [T("Pozisyon", "Positions"), `${positions.length}/${C.maxPos}`, ""],
-      [T("Kazanma", "Win rate"), history.length ? Math.round((wins / history.length) * 100) + "%" : "—", ""],
+      [T("Gerçekleşen PnL", "Realised"), (real >= 0 ? "+" : "") + fmt.money(real), G.cls(real)], [T("Pozisyon", "Positions"), `${positions.length}/${C.maxPos}`, ""],
+      [T("Başarı oranı", "Win rate"), history.length ? Math.round((wins / history.length) * 100) + "%" : "—", ""],
     ].map(([k, v, c]) => `<div class="kpi2"><span>${k}</span><b class="${c}">${v}</b></div>`).join("");
   };
   const drawWatch = () => {
@@ -243,7 +243,7 @@
       el.onkeydown = (e) => { if (e.key === "Enter" && p) el.click(); };
     });
   };
-  const scanText = () => best && best[1] ? `${T("Kurulum aranıyor", "Scanning")} · ${T("en iyi aday", "best")} ${esc(best[0])} ${best[1].pts}/${C.minScore}` : `${T("Kurulum aranıyor", "Scanning for setups")} · ${T("eşik", "threshold")} ${C.minScore}`;
+  const scanText = () => best && best[1] ? `${T("Fırsat taranıyor", "Scanning")} · ${T("en yüksek puan", "best")} ${esc(best[0])} ${best[1].pts}/${C.minScore}` : `${T("Fırsat taranıyor", "Scanning for setups")} · ${T("eşik", "threshold")} ${C.minScore}`;
   // TP and SL zones and live PnL for one tile.
   const tileLive = (t) => {
     const p = t.p, z = t.el.querySelector(".zones"), pn = t.el.querySelector(".t-pnl");
@@ -265,7 +265,7 @@
       ["📊", T("İşlem", "Trades"), n], ["✅", T("Kâr", "Wins"), wins.length], ["🛑", T("Zarar", "Losses"), n - wins.length],
       ["💰", T("Net", "Net"), `<span class="${G.cls(net)}">${(net >= 0 ? "+" : "") + fmt.money(net)}</span>`], ["⏱", T("Ort. süre", "Avg time"), n ? dur(avg) : "—"],
     ].map(([i, k, v]) => `<div><i aria-hidden="true">${i}</i><span>${k}</span><b>${v}</b></div>`).join("");
-    $("#hist").innerHTML = n ? history.map((h) => `<tr><td><b>${esc(h.sym)}</b></td><td>${sideTag(h.side)}</td><td class="num">${h.score}</td><td class="num">${fmt.price(h.fill)}</td><td class="num">${fmt.price(h.exit)}</td><td><span class="res ${h.why}">${h.why === "target" ? "🎯 TP" : h.why === "stop" ? "🛑 SL" : "✋ " + T("Elle", "Manual")}</span></td><td class="num ${G.cls(h.pnl)}">${(h.pnl >= 0 ? "+" : "") + fmt.money(h.pnl)}</td><td class="num ${G.cls(h.r)}">${(h.r >= 0 ? "+" : "") + h.r.toFixed(2)}R</td><td class="num">${dur(h.closedAt - h.openedAt)}</td></tr>`).join("")
+    $("#hist").innerHTML = n ? history.map((h) => `<tr><td><b>${esc(h.sym)}</b></td><td>${sideTag(h.side)}</td><td class="num">${h.score}</td><td class="num">${fmt.price(h.fill)}</td><td class="num">${fmt.price(h.exit)}</td><td><span class="res ${h.why}">${h.why === "target" ? "🎯 TP" : h.why === "stop" ? "🛑 SL" : "✋ " + T("Manuel", "Manual")}</span></td><td class="num ${G.cls(h.pnl)}">${(h.pnl >= 0 ? "+" : "") + fmt.money(h.pnl)}</td><td class="num ${G.cls(h.r)}">${(h.r >= 0 ? "+" : "") + h.r.toFixed(2)}R</td><td class="num">${dur(h.closedAt - h.openedAt)}</td></tr>`).join("")
       : `<tr><td colspan="9" class="empty">${T("Henüz kapanan işlem yok.", "No closed trades yet.")}</td></tr>`;
   };
   const drawRisk = () => {
@@ -273,15 +273,15 @@
     $("#rbox").innerHTML = `<h3>${T("Risk", "Risk")}</h3><div class="usage">
       <div class="bar-row"><header><span>${T("Açık risk", "Open risk")}</span><b class="mono">${fmt.money(used)} / ${fmt.money(cap)}</b></header><div class="bar ${used / cap > 0.8 ? "warn" : ""}"><span style="width:${Math.min(100, (used / cap) * 100)}%"></span></div></div>
       <div class="bar-row"><header><span>${T("Pozisyon", "Positions")}</span><b class="mono">${positions.length} / ${C.maxPos}</b></header><div class="bar"><span style="width:${(positions.length / C.maxPos) * 100}%"></span></div></div></div>
-      <ul class="gate-icons" style="margin-top:12px"><li><i>⭐</i>${T("Fırsat eşiği", "Setup threshold")} ${C.minScore}/100</li><li><i>💰</i>${fmt.pr(C.risk)} · ${fmt.money((bal * C.risk) / 100)} USDC</li><li><i>⚖️</i>${C.rrTxt}</li><li><i>⏱</i>${G.TF_LABEL[C.tf]} · ${T("her", "every")} ${C.scanSec}${T("sn", "s")}</li><li><i>🛑</i>${T("Stop zorunlu", "Stop required")}</li></ul>
+      <ul class="gate-icons" style="margin-top:12px"><li><i>⭐</i>${T("Fırsat eşiği", "Setup threshold")} ${C.minScore}/100</li><li><i>💰</i>${fmt.pr(C.risk)} · ${fmt.money((bal * C.risk) / 100)} USDC</li><li><i>⚖️</i>${C.rrTxt}</li><li><i>⏱</i>${G.TF_LABEL[C.tf]} · ${T("her", "every")} ${C.scanSec}${T("sn", "s")}</li><li><i>🛑</i>${T("Zorunlu stop-loss", "Stop required")}</li></ul>
       <details class="rules"><summary>${T("Giriş kuralları", "Entry rules")}</summary><ul>
         <li>${T("Üst zaman dilimi (", "Higher timeframe (")}${G.TF_LABEL[HTF[C.tf]]}${T(") aynı yönde olmalı", ") must agree")} · 15</li>
-        <li>${T("Net trend: EMA20–EMA50 aralığı", "Clear trend: EMA20–EMA50 gap")} · 10–25</li>
-        <li>${T("EMA20 eğimi trend yönünde", "EMA20 slopes with the trend")} · 15</li>
-        <li>${T("Geri çekilmede giriş, kovalama yok", "Pullback entry, no chasing")} · 8–20</li>
-        <li>${T("Son kapanan mum onaylıyor", "Last closed candle confirms")} · 15</li>
-        <li>${T("Funding kalabalık değil", "Funding not crowded")} · 10 / −20</li>
-        <li>${T("Stop son 10 mumun salınımının ötesinde", "Stop beyond the 10-candle swing")}</li></ul></details>`;
+        <li>${T("Trend gücü (EMA20–EMA50 farkı)", "Clear trend: EMA20–EMA50 gap")} · 10–25</li>
+        <li>${T("EMA20 eğimi trendle aynı yönde", "EMA20 slopes with the trend")} · 15</li>
+        <li>${T("Giriş, geri çekilmede yapılır", "Pullback entry, no chasing")} · 8–20</li>
+        <li>${T("Son kapanan mum yönü teyit ediyor", "Last closed candle confirms")} · 15</li>
+        <li>${T("Funding aşırı değil", "Funding not crowded")} · 10 / −20</li>
+        <li>${T("Stop, son 10 mumun dip/tepe seviyesinin ötesinde", "Stop beyond the 10-candle swing")}</li></ul></details>`;
   };
   document.addEventListener("glance:theme", () => { if (!$("#run").hidden) { $("#grid").dataset.key = ""; drawGrid(); } });
   document.addEventListener("glance:data", () => { if (!$("#run").hidden) drawWatch(); });

@@ -16,8 +16,8 @@
 <main id="main" tabindex="-1">
   <section class="hero2">
     <div class="hero2-copy">
-      <span class="tagline" data-tr="Model önerir · kod karar verir">The model suggests · the code decides</span>
-      <h1 data-tr="Piyasayı gör.<br><span class=&quot;grad&quot;>Planla.</span> Disiplinle işle.">See the market.<br><span class="grad">Plan it.</span> Trade with discipline.</h1>
+      <span class="tagline" data-tr="Model önerir, kurallar karar verir">The model suggests · the code decides</span>
+      <h1 data-tr="Piyasayı gör.<br><span class=&quot;grad&quot;>Planla.</span> Kurallarla işlem yap.">See the market.<br><span class="grad">Plan it.</span> Trade with discipline.</h1>
       <div class="hero2-cta">
         <a class="btn btn-primary btn-lg" href="asistan.html"><span aria-hidden="true">🤖</span> <span data-tr="Asistan">Assistant</span></a>
         <a class="btn btn-lg btn-glass" href="algo.html"><span aria-hidden="true">⚡</span> Algo</a>
@@ -41,21 +41,21 @@
   <section class="home-markets">
     <div class="sec-head"><h2 data-tr="Kategoriler">Categories</h2><a href="piyasa.html" data-tr="Tümü →">All →</a></div>
     <div class="cat-tiles" id="home-cats"></div>
-    <div class="sec-head"><h2 data-tr="Şu an hareketli">Moving now</h2></div>
+    <div class="sec-head"><h2 data-tr="Şu an en hareketliler">Moving now</h2></div>
     <div class="trend-row" id="home-trend"></div>
   </section>
 
   <section class="mode2">
     <a class="mode-tile mt-asst" href="asistan.html"><span class="mt-art" aria-hidden="true">🤖</span><b data-tr="Asistan">Assistant</b><span data-tr="Ajan önerir, sen onaylarsın">The agent proposes, you approve</span></a>
-    <a class="mode-tile mt-algo" href="algo.html"><span class="mt-art" aria-hidden="true">⚡</span><b>Algo</b><span data-tr="Profilini seç, sistem işlesin">Pick a profile, the system trades</span></a>
+    <a class="mode-tile mt-algo" href="algo.html"><span class="mt-art" aria-hidden="true">⚡</span><b>Algo</b><span data-tr="Profilini seç, işlemleri sistem yönetsin">Pick a profile, the system manages trades</span></a>
   </section>
 
   <section class="trust2">
-    <span><i aria-hidden="true">🛡</i><span data-tr="Stop zorunlu">Stop required</span></span>
-    <span><i aria-hidden="true">🔑</i><span data-tr="Para çekme yetkisi yok">No withdrawal rights</span></span>
-    <span><i aria-hidden="true">⛓</i><span data-tr="Zincirli karar kaydı">Chained decision log</span></span>
-    <span><i aria-hidden="true">🧪</i><span data-tr="Paper trade">Paper trading</span></span>
-    <a href="docs/GLANCE_Analysis_Report_v1.1.pdf"><i aria-hidden="true">📄</i>Analysis Report</a>
+    <span><i aria-hidden="true">🛡</i><span data-tr="Zorunlu stop-loss">Mandatory stop-loss</span></span>
+    <span><i aria-hidden="true">🔑</i><span data-tr="Ajan fon çekemez">Agent cannot withdraw funds</span></span>
+    <span><i aria-hidden="true">⛓</i><span data-tr="Doğrulanabilir karar kaydı">Verifiable decision log</span></span>
+    <span><i aria-hidden="true">🧪</i><span data-tr="Sanal hesapta işlem">Paper trading</span></span>
+    <a href="docs/GLANCE_Analysis_Report_v1.1.pdf"><i aria-hidden="true">📄</i><span data-tr="Analiz raporu">Analysis report</span></a>
   </section>
 </main>
 <script src="js/common.js"></script>
@@ -67,7 +67,7 @@
   const drawSpot = () => {
     const c = spotList[spotI % spotList.length]; if (!c) return;
     $("#spot").innerHTML = `<a class="spot ic-${c.cat}" href="asistan.html?sym=${encodeURIComponent(c.s)}" data-s="${c.s}">
-      <span class="spot-badge">${c.c >= 0 ? "🚀" : "📉"} ${T("Günün yıldızı", "Star of the day")}</span>
+      <span class="spot-badge">${c.c >= 0 ? "🚀" : "📉"} ${T("Günün öne çıkanı", "Star of the day")}</span>
       <span class="spot-top">${G.logo(c)}<span><b>${c.s}</b><small>${G.catName(c.cat)}</small></span></span>
       <span class="mk-px">${fmt.price(c.p)}</span>${G.chg(c, true)}
       <span class="spark big" data-s="${c.s}"></span>

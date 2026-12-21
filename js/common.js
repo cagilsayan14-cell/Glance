@@ -243,7 +243,7 @@
     box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="100%" role="img" aria-label="${sym} ${T("likidasyon ısı haritası", "liquidation heatmap")}">${g}</svg>`;
     return { shortCluster: clusters[0][0], longCluster: clusters[1][0] };
   };
-  G.heatNote = () => T("Tahmini · gerçek fiyat etrafında modellenmiştir", "Estimated · modelled around the live price");
+  G.heatNote = () => T("Tahminidir; güncel fiyat etrafında modellenmiştir", "Estimated · modelled around the live price");
 
   // Open interest share bar (Hyperliquid has no long/short account ratio).
   G.oiBar = (c, max) => `<span class="lsrow"><span class="lsb oi"><i style="width:${Math.max(2, Math.round((c.oi / max) * 100))}%"></i></span><span class="mono">${G.fmt.big(c.oi)}</span></span>`;
@@ -312,7 +312,7 @@
     const b = header.querySelector("#data-badge"), f = document.querySelector("#foot-data");
     if (G.dataMode === "live") {
       b.className = "badge badge-ok data-badge"; b.innerHTML = `<span class="dot pulse"></span>${T("Canlı · Hyperliquid", "Live · Hyperliquid")}`;
-      b.title = T("Fiyat, mum, funding ve open interest Hyperliquid'den canlı geliyor. Isı haritası tahminidir.", "Prices, candles, funding and open interest stream live from Hyperliquid. The heatmap is an estimate.");
+      b.title = T("Fiyat, mum, funding ve open interest verileri Hyperliquid'den canlı alınır. Isı haritası tahminidir.", "Prices, candles, funding and open interest stream live from Hyperliquid. The heatmap is an estimate.");
     } else {
       b.className = "badge badge-warn data-badge"; b.textContent = T("Örnek veri", "Sample data");
       b.title = T("Hyperliquid'e ulaşılamadı, örnek veri gösteriliyor.", "Hyperliquid could not be reached, showing sample data.");
@@ -326,7 +326,7 @@
     const ov = document.createElement("div");
     ov.className = `mode-overlay${reduced() ? " still" : ""}`;
     ov.setAttribute("role", "status");
-    ov.innerHTML = `${reduced() ? "" : '<img src="img/logo.svg" alt="" width="72" height="72">'}<p>${b.dataset.go === "algo.html" ? T("Algo trade moduna geçiliyor…", "Switching to algo trading…") : T("Asistan moduna geçiliyor…", "Switching to assistant…")}</p>`;
+    ov.innerHTML = `${reduced() ? "" : '<img src="img/logo.svg" alt="" width="72" height="72">'}<p>${b.dataset.go === "algo.html" ? T("Algo moduna geçiliyor…", "Switching to algo trading…") : T("Asistan moduna geçiliyor…", "Switching to assistant…")}</p>`;
     document.body.append(ov);
     setTimeout(() => (location.href = b.dataset.go), 420);
   }));
@@ -340,7 +340,7 @@
 
   const footer = document.createElement("footer");
   footer.className = "site-footer";
-  footer.innerHTML = `<div class="row"><span class="badge badge-dry">Paper trade</span><span id="foot-data"></span><span>· ${T("Demo · yatırım tavsiyesi değildir.", "Demo · not investment advice.")}</span></div>`;
+  footer.innerHTML = `<div class="row"><span class="badge badge-dry">${T("Sanal hesap", "Paper account")}</span><span id="foot-data"></span><span>· ${T("Demo amaçlıdır, yatırım tavsiyesi değildir.", "Demo · not investment advice.")}</span></div>`;
   document.body.append(footer);
 
   G.toast = (msg, kind = "") => {

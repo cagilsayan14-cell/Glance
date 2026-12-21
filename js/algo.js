@@ -45,7 +45,7 @@
   function drawSum() {
     if (pick === "man" && !manual) return;
     const c = cfg();
-    $("#sum").innerHTML = `<span>${T("Profil", "Profile")} <b>${c.name}</b></span><span>${T("Parite", "Pairs")} <b>${c.pairsTxt.length > 30 ? c.pairs.length : c.pairsTxt}</b></span><span>R:R <b>${c.rrTxt}</b></span><span>Risk <b>${fmt.pr(c.risk)} · ${fmt.money((c.balance * c.risk) / 100)} USDT</b></span><span>${T("Toplam açık risk", "Total open risk")} <b>${fmt.pr(c.maxOpen)}</b></span><span>Stop <b>${T("zorunlu", "required")}</b></span>`;
+    $("#sum").innerHTML = `<span>${T("Profil", "Profile")} <b>${c.name}</b></span><span>${T("Parite", "Pairs")} <b>${c.pairsTxt.length > 30 ? c.pairs.length : c.pairsTxt}</b></span><span>R:R <b>${c.rrTxt}</b></span><span>Risk <b>${fmt.pr(c.risk)} · ${fmt.money((c.balance * c.risk) / 100)} USDC</b></span><span>${T("Toplam açık risk", "Total open risk")} <b>${fmt.pr(c.maxOpen)}</b></span><span>Stop <b>${T("zorunlu", "required")}</b></span>`;
   }
 
   // ---------- Running ----------
@@ -54,8 +54,8 @@
     C = cfg(); sym = C.pairs[0]; tf = C.tf; positions = []; feed = []; bal = C.balance; nDec = 0;
     document.body.classList.add("term-page"); $("#main").classList.add("term-main");
     $("#setup").hidden = true; $("#run").hidden = false;
-    $("#run-title").textContent = G.dataMode === "live" ? T(`${C.name} çalışıyor · paper · PnL gerçek OKX fiyatıyla`, `${C.name} running · paper · PnL on real OKX prices`) : T(`${C.name} çalışıyor · paper · simülasyon`, `${C.name} running · paper · simulated`);
-    G.log.add({ mode: "algo", kind: "info", sym: "—", side: "", title: B(`Algo başlatıldı · ${C.name}`, `Algo started · ${C.name}`), why: B(`${C.pairs.length} parite, bakiye ${C.balance} USDT, R:R en az 1:${C.rr}, işlem başına risk %${C.risk}, toplam açık risk en fazla %${C.maxOpen}, en fazla ${C.maxPos} pozisyon.`, `${C.pairs.length} pairs, balance ${C.balance} USDT, min R:R 1:${C.rr}, ${C.risk}% risk per trade, max ${C.maxOpen}% total open risk, max ${C.maxPos} positions.`), checks: [B("Kişisel risk ayarları yüklendi", "Personal risk settings loaded"), B("Stop zorunlu", "Stop required")] });
+    $("#run-title").textContent = G.dataMode === "live" ? T(`${C.name} çalışıyor · paper · PnL gerçek Hyperliquid fiyatıyla`, `${C.name} running · paper · PnL on real Hyperliquid prices`) : T(`${C.name} çalışıyor · paper · simülasyon`, `${C.name} running · paper · simulated`);
+    G.log.add({ mode: "algo", kind: "info", sym: "—", side: "", title: B(`Algo başlatıldı · ${C.name}`, `Algo started · ${C.name}`), why: B(`${C.pairs.length} parite, bakiye ${C.balance} USDC, R:R en az 1:${C.rr}, işlem başına risk %${C.risk}, toplam açık risk en fazla %${C.maxOpen}, en fazla ${C.maxPos} pozisyon.`, `${C.pairs.length} pairs, balance ${C.balance} USDC, min R:R 1:${C.rr}, ${C.risk}% risk per trade, max ${C.maxOpen}% total open risk, max ${C.maxPos} positions.`), checks: [B("Kişisel risk ayarları yüklendi", "Personal risk settings loaded"), B("Stop zorunlu", "Stop required")] });
     push("info", "GLANCE", T(`Profil yüklendi: ${C.name}. ${C.pairs.length} parite taranıyor.`, `Profile loaded: ${C.name}. Scanning ${C.pairs.length} pairs.`));
     drawWatch(); drawTf(); drawChart(); drawBottom(); drawRight(); kpis();
     timer = setInterval(tick, 2200); setTimeout(tick, 600);
@@ -77,13 +77,7 @@
   let busy = false;
   const tick = async () => { if (busy) return; busy = true; try { await tickInner(); } finally { busy = false; } };
   const tickInner = async () => {
-    // Live mode: marks follow the real OKX last price. Sample mode: a symmetric random walk, independent of the user's risk settings.
-    if (G.dataMode === "live") {
-      await Promise.allSettled([...new Set(positions.map((p) => p.sym))].map(async (s) => {
-        const d = await G.okx(`/api/v5/market/ticker?instId=${s}-USDT`, 3000);
-        if (d[0] && +d[0].last > 0) G.coin(s).p = +d[0].last;
-      }));
-    }
+    // Live mode: marks follow the live Hyperliquid price (streamed by common.js). Sample mode: a symmetric random walk, independent of the user's risk settings.
     positions.forEach((p) => {
       if (G.dataMode === "live") p.mark = G.coin(p.sym).p;
       else p.mark *= 1 + (Math.random() - 0.5) * 0.006;
@@ -93,15 +87,15 @@
     positions.filter((p) => p.close).forEach((p) => {
       const pnl = p.close === "target" ? p.risk * p.rr : -p.risk; bal += pnl;
       const what = p.close === "target" ? T("Hedef", "Target") : "Stop";
-      push(p.close === "target" ? "ok" : "no", p.sym, T(`${what} çalıştı · ${pnl > 0 ? "+" : ""}${fmt.money(pnl)} USDT`, `${what} hit · ${pnl > 0 ? "+" : ""}${fmt.money(pnl)} USDT`));
-      G.log.add({ mode: "algo", kind: p.close === "target" ? "ok" : "no", sym: p.sym, side: p.side, title: B(`${C.name} · ${p.sym} ${p.close === "target" ? "hedef" : "stop"} ile kapandı`, `${C.name} · ${p.sym} closed at ${p.close}`), why: B(`Sonuç ${+pnl.toFixed(2)} USDT. Plan dışına çıkılmadı.`, `Result ${+pnl.toFixed(2)} USDT. The plan was followed.`), checks: [p.close === "target" ? B("Hedef emri doldu", "Target order filled") : B("Stop emri doldu", "Stop order filled")] });
+      push(p.close === "target" ? "ok" : "no", p.sym, T(`${what} çalıştı · ${pnl > 0 ? "+" : ""}${fmt.money(pnl)} USDC`, `${what} hit · ${pnl > 0 ? "+" : ""}${fmt.money(pnl)} USDC`));
+      G.log.add({ mode: "algo", kind: p.close === "target" ? "ok" : "no", sym: p.sym, side: p.side, title: B(`${C.name} · ${p.sym} ${p.close === "target" ? "hedef" : "stop"} ile kapandı`, `${C.name} · ${p.sym} closed at ${p.close}`), why: B(`Sonuç ${+pnl.toFixed(2)} USDC. Plan dışına çıkılmadı.`, `Result ${+pnl.toFixed(2)} USDC. The plan was followed.`), checks: [p.close === "target" ? B("Hedef emri doldu", "Target order filled") : B("Stop emri doldu", "Stop order filled")] });
     });
     positions = positions.filter((p) => !p.close);
 
     // New scan on real (or sample) candles.
     const s = C.pairs[Math.floor(Math.random() * C.pairs.length)], c = G.coin(s);
     const data = await G.getCandles(s, C.tf), last = c.live ? c.p : data.at(-1).close, d = G.avgRange(data) * C.stopAtr;
-    const side = (c.l >= 65 && c.f > 0.012) || c.c < -2 ? "short" : "long";
+    const side = c.f > 0.0015 || c.c < -2 ? "short" : "long"; // funding in % per hour
     const rr = +(C.rr * (0.75 + Math.random() * (C.rrK - 0.75))).toFixed(1);
     const r = Math.random();
     if (r < 0.35) push("info", s, T("Kurulum yok, bekleniyor.", "No setup, waiting."));
@@ -117,7 +111,7 @@
         return;
       }
       positions.push({ sym: s, side, entry: o.fill, mark: o.fill, stop: o.stop, target: o.target, qty: o.qty, risk: o.riskUsd, rr });
-      push("ok", s, T(`${sideTxt(side)} açıldı · R:R ${fmt.rr(rr)} · risk ${fmt.money(o.riskUsd)} USDT`, `${sideTxt(side)} opened · R:R ${fmt.rr(rr)} · risk ${fmt.money(o.riskUsd)} USDT`));
+      push("ok", s, T(`${sideTxt(side)} açıldı · R:R ${fmt.rr(rr)} · risk ${fmt.money(o.riskUsd)} USDC`, `${sideTxt(side)} opened · R:R ${fmt.rr(rr)} · risk ${fmt.money(o.riskUsd)} USDC`));
       G.log.add({ mode: "algo", kind: "ok", sym: s, side, title: B(`${C.name} · ${s} ${side} açıldı`, `${C.name} · ${s} ${side} opened`), why: B(`Giriş ${o.fill.toPrecision(6)}, stop ${o.stop.toPrecision(6)}, hedef ${o.target.toPrecision(6)}. Büyüklük risk ÷ (giriş − stop) ile hesaplandı.`, `Entry ${o.fill.toPrecision(6)}, stop ${o.stop.toPrecision(6)}, target ${o.target.toPrecision(6)}. Size = risk ÷ (entry − stop).`), checks: G.gateLog(checks) });
       if (positions.length === 1 || s === sym) { sym = s; drawChart(); }
       drawWatch();
@@ -128,7 +122,7 @@
   const upnl = (p) => (p.side === "long" ? p.mark - p.entry : p.entry - p.mark) * p.qty;
   const kpis = () => {
     const op = positions.reduce((s, p) => s + upnl(p), 0);
-    $("#k-bal").textContent = fmt.money(bal) + " USDT";
+    $("#k-bal").textContent = fmt.money(bal) + " USDC";
     $("#k-pnl").innerHTML = `<span class="${G.cls(op)}">${op >= 0 ? "+" : ""}${fmt.usd(op, 2)}</span>`;
     $("#k-pos").textContent = `${positions.length}/${C.maxPos}`;
     $("#k-dec").textContent = nDec;
@@ -162,15 +156,16 @@
     if (rt === "risk") {
       const used = openRisk(), cap = (bal * C.maxOpen) / 100;
       box.innerHTML = `<div class="usage">
-        <div class="bar-row"><header><span>${T("Açık risk", "Open risk")}</span><b class="mono">${fmt.money(used)} / ${fmt.money(cap)} USDT</b></header><div class="bar ${used / cap > 0.8 ? "warn" : ""}"><span style="width:${Math.min(100, (used / cap) * 100)}%"></span></div></div>
+        <div class="bar-row"><header><span>${T("Açık risk", "Open risk")}</span><b class="mono">${fmt.money(used)} / ${fmt.money(cap)} USDC</b></header><div class="bar ${used / cap > 0.8 ? "warn" : ""}"><span style="width:${Math.min(100, (used / cap) * 100)}%"></span></div></div>
         <div class="bar-row"><header><span>${T("Pozisyon", "Positions")}</span><b class="mono">${positions.length} / ${C.maxPos}</b></header><div class="bar"><span style="width:${(positions.length / C.maxPos) * 100}%"></span></div></div>
-        <dl class="spec"><div><dt>${T("Profil", "Profile")}</dt><dd>${C.name}</dd></div><div><dt>R:R</dt><dd>${C.rrTxt}</dd></div><div><dt>${T("Risk / işlem", "Risk / trade")}</dt><dd>${fmt.pr(C.risk)} · ${fmt.money((bal * C.risk) / 100)} USDT</dd></div><div><dt>${T("Zaman dilimi", "Timeframe")}</dt><dd>${C.tfTxt}</dd></div><div><dt>Stop</dt><dd>${T("zorunlu", "required")}</dd></div><div><dt>${T("API anahtarı", "API key")}</dt><dd>${T("çekim izni yok", "no withdrawals")}</dd></div></dl>
+        <dl class="spec"><div><dt>${T("Profil", "Profile")}</dt><dd>${C.name}</dd></div><div><dt>R:R</dt><dd>${C.rrTxt}</dd></div><div><dt>${T("Risk / işlem", "Risk / trade")}</dt><dd>${fmt.pr(C.risk)} · ${fmt.money((bal * C.risk) / 100)} USDC</dd></div><div><dt>${T("Zaman dilimi", "Timeframe")}</dt><dd>${C.tfTxt}</dd></div><div><dt>Stop</dt><dd>${T("zorunlu", "required")}</dd></div><div><dt>${T("API anahtarı", "API key")}</dt><dd>${T("çekim izni yok", "no withdrawals")}</dd></div></dl>
         <p class="faint" style="font-size:.8rem;margin:0">${T("Üst üste 3 API hatası olursa ya da kayıt zinciri bozulursa sistem kendini durdurur.", "The system halts itself after 3 consecutive API errors or if the log chain breaks.")}</p></div>`;
     } else if (rt === "liq") {
       box.innerHTML = `<div class="faint" style="font-size:.8rem;margin-bottom:6px">${c.s} · ${G.heatNote()}</div><div class="heat" id="heat" style="height:300px"></div><div class="heat-legend">${T("az", "low")}<i></i>${T("çok", "high")}</div>`;
       G.heatmap($("#heat"), sym);
     } else {
-      box.innerHTML = `<div class="big-ls"><div class="bar2"><i style="width:${c.l}%">${fmt.pr(c.l)}</i><i style="width:${100 - c.l}%">${fmt.pr(100 - c.l)}</i></div></div><div class="table-wrap" style="margin-top:10px"><table class="dense"><thead><tr><th>${T("Parite", "Pair")}</th><th>L/S</th><th class="num">Funding</th></tr></thead><tbody>${C.pairs.slice(0, 12).map((s) => { const x = G.coin(s); return `<tr><td><b>${s}</b></td><td>${G.lsBar(x)}</td><td class="num ${G.cls(-x.f)}">${fmt.pct(x.f, 3)}</td></tr>`; }).join("")}</tbody></table></div>`;
+      const rows = C.pairs.slice(0, 12).map(G.coin).filter(Boolean), max = Math.max(...rows.map((x) => x.oi), 1);
+      box.innerHTML = `<div class="mini-stats"><div><span>${c.s} open interest</span><b>${fmt.big(c.oi)}</b></div><div><span>Funding (1h)</span><b class="${G.cls(-c.f)}">${G.fmtFunding(c.f)}</b></div></div><div class="table-wrap" style="margin-top:10px"><table class="dense"><thead><tr><th>${T("Piyasa", "Market")}</th><th>OI</th><th class="num">Funding</th></tr></thead><tbody>${rows.map((x) => `<tr><td><b>${x.s}</b></td><td>${G.oiBar(x, max)}</td><td class="num ${G.cls(-x.f)}">${G.fmtFunding(x.f)}</td></tr>`).join("")}</tbody></table></div>`;
     }
   };
   $("#rtabs").querySelectorAll("[data-t]").forEach((b) => (b.onclick = () => { rt = b.dataset.t; $("#rtabs").querySelectorAll("[data-t]").forEach((x) => x.setAttribute("aria-selected", x === b)); drawRight(); }));

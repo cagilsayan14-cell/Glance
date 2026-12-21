@@ -3,59 +3,107 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title data-tr="Piyasa verisi · GLANCE">Market data · GLANCE</title>
+  <title data-tr="Piyasalar · GLANCE">Markets · GLANCE</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&display=swap">
   <link rel="stylesheet" href="css/app.css">
   <link rel="stylesheet" href="css/glance.css">
+  <link rel="stylesheet" href="css/hl.css">
 </head>
 <body data-page="piyasa">
 <main id="main" tabindex="-1">
   <div class="page-head">
-    <div><h1 data-tr="Piyasa verisi">Market data</h1><p class="muted" data-tr="Ajanın baktığı veriler: long/short oranı, likidasyon ısı haritası, funding.">What the agent reads: long/short ratio, liquidation heatmap, funding.</p></div>
+    <div><h1 data-tr="Piyasalar">Markets</h1><p class="muted" id="sub"></p></div>
   </div>
-  <div class="grid grid-2">
-    <section class="card">
-      <div class="card-head"><h2 id="h-sym"></h2><div class="tf" id="pairs"></div></div>
-      <div class="heat big" id="heat"></div>
-      <div class="heat-legend"><span data-tr="az">low</span><i></i><span data-tr="çok">high</span></div>
-      <p class="faint" style="font-size:.8rem;margin:6px 0 0" id="heat-note"></p>
-      <div class="mini-stats" style="margin-top:12px" id="hstats"></div>
-    </section>
-    <section class="card">
-      <div class="filter-row">
-        <h2 style="margin:0">Long / Short</h2>
-        <div class="segment" id="sort"><button type="button" data-s="v" aria-pressed="true" data-tr="Hacim">Volume</button><button type="button" data-s="l" aria-pressed="false" data-tr="En çok long">Most long</button><button type="button" data-s="sh" aria-pressed="false" data-tr="En çok short">Most short</button><button type="button" data-s="f" aria-pressed="false">Funding</button></div>
+
+  <div class="cat-tiles" id="cats" role="group" aria-label="Categories"></div>
+
+  <section class="mk-detail" id="detail" aria-live="polite">
+    <div class="card">
+      <div class="mk-head">
+        <h2 id="d-name"></h2><span class="mk-px" id="d-px"></span><span class="chg" id="d-chg"></span>
+        <div class="tf" id="tf" style="margin-left:auto"></div>
       </div>
-      <div class="table-wrap" style="margin-top:12px"><table class="dense ls-table"><thead><tr><th data-tr="Parite">Pair</th><th class="num" data-tr="Fiyat">Price</th><th class="num" data-tr="24s">24h</th><th>Long / Short</th><th class="num">Funding</th><th class="num" data-tr="Hacim">Volume</th></tr></thead><tbody id="ls"></tbody></table></div>
-      <p class="faint" style="font-size:.8rem;margin:8px 0 0" id="src"></p>
-    </section>
+      <div class="chart-wrap" id="chart"></div>
+    </div>
+    <div class="card">
+      <div class="mk-stats" id="d-stats"></div>
+      <div class="actions" style="margin-top:12px"><a class="btn btn-primary" id="d-plan" href="asistan.html" data-tr="Asistanla plan çıkar">Plan with the assistant</a></div>
+      <p class="faint" style="font-size:.78rem;margin:10px 0 0" id="d-note"></p>
+    </div>
+  </section>
+
+  <div class="mk-toolbar">
+    <input class="mk-search" id="q" type="search" placeholder="Search markets" data-tr-ph="Piyasa ara" aria-label="Search markets" autocomplete="off">
+    <div class="segment" id="sort">
+      <button type="button" data-s="v" aria-pressed="true" data-tr="Hacim">Volume</button>
+      <button type="button" data-s="up" aria-pressed="false" data-tr="Yükselenler">Gainers</button>
+      <button type="button" data-s="dn" aria-pressed="false" data-tr="Düşenler">Losers</button>
+      <button type="button" data-s="oi" aria-pressed="false">Open interest</button>
+      <button type="button" data-s="f" aria-pressed="false">Funding</button>
+    </div>
   </div>
+  <div class="mk-grid" id="grid"></div>
+  <div class="mk-more"><button type="button" class="btn btn-ghost" id="more" hidden data-tr="Daha fazla göster">Show more</button></div>
 </main>
+<script src="vendor/lightweight-charts.standalone.production.js"></script>
 <script src="js/common.js"></script>
 <script>
 (function () {
-  const { fmt, T } = G, $ = (s) => document.querySelector(s);
-  let sym = "BTC", sort = "v";
-  const drawHeat = () => {
-    $("#h-sym").textContent = T(`${sym} likidasyon ısı haritası`, `${sym} liquidation heatmap`);
-    $("#heat-note").textContent = G.heatNote();
-    $("#pairs").innerHTML = ["BTC", "ETH", "SOL", "XRP", "DOGE"].map((s) => `<button type="button" class="chip" data-p="${s}" aria-pressed="${s === sym}">${s}</button>`).join("");
-    $("#pairs").querySelectorAll("[data-p]").forEach((b) => (b.onclick = () => { sym = b.dataset.p; drawHeat(); drawLs(); }));
-    const h = G.heatmap($("#heat"), sym), c = G.coin(sym);
-    $("#hstats").innerHTML = `<div><span>${T("Üstteki küme (short likidasyonu)", "Upper cluster (short liquidations)")}</span><b>${fmt.price(h.shortCluster)}</b></div><div><span>${T("Alttaki küme (long likidasyonu)", "Lower cluster (long liquidations)")}</span><b>${fmt.price(h.longCluster)}</b></div><div><span>Long / short</span><b>${fmt.pr(c.l)} / ${fmt.pr(100 - c.l)}</b></div><div><span>Funding (8h)</span><b class="${G.cls(-c.f)}">${fmt.pct(c.f, 3)}</b></div>`;
+  const { fmt, T, esc } = G, $ = (s) => document.querySelector(s);
+  const PAGE = 48;
+  let cat = (location.hash.slice(1) || "all"), sort = "v", q = "", limit = PAGE, sym = "BTC", tf = "1h", chartRef = null;
+  const SORTS = { v: (a, b) => b.v - a.v, up: (a, b) => b.c - a.c, dn: (a, b) => a.c - b.c, oi: (a, b) => b.oi - a.oi, f: (a, b) => b.f - a.f };
+
+  const list = () => G.COINS.filter((c) => (cat === "all" || c.cat === cat) && (!q || c.s.toLowerCase().includes(q))).sort(SORTS[sort]);
+  const drawCats = () => {
+    $("#cats").innerHTML = G.catTiles(cat);
+    $("#cats").querySelectorAll("[data-cat]").forEach((b) => (b.onclick = () => { cat = b.dataset.cat; limit = PAGE; history.replaceState(null, "", cat === "all" ? location.pathname : "#" + cat); drawCats(); drawGrid(); }));
   };
-  const drawLs = () => {
-    const key = { v: (a, b) => b.v - a.v, l: (a, b) => b.l - a.l, sh: (a, b) => a.l - b.l, f: (a, b) => b.f - a.f }[sort];
-    $("#ls").innerHTML = [...G.COINS].sort(key).map((c) => `<tr data-s="${c.s}" class="${c.s === sym ? "sel" : ""}"><td><b>${c.s}</b></td><td class="num">${fmt.price(c.p)}</td><td class="num ${G.cls(c.c)}">${fmt.pct(c.c)}</td><td>${G.lsBar(c)}</td><td class="num ${G.cls(-c.f)}">${fmt.pct(c.f, 3)}</td><td class="num">${fmt.big(c.v)}</td></tr>`).join("");
-    $("#ls").querySelectorAll("[data-s]").forEach((tr) => (tr.onclick = () => { sym = tr.dataset.s; drawHeat(); drawLs(); }));
-    $("#src").textContent = G.dataMode === "live"
-      ? T(`Kaynak: OKX public API · ${G.updatedAt.toLocaleTimeString(G.locale)} · soluk L/S değerleri tahminidir`, `Source: OKX public API · ${G.updatedAt.toLocaleTimeString(G.locale)} · faded L/S values are estimates`)
-      : T("Kaynak: örnek veri (OKX'e ulaşılamadı)", "Source: sample data (OKX unreachable)");
+  const drawGrid = () => {
+    const l = list();
+    $("#grid").innerHTML = l.slice(0, limit).map((c) => G.marketCard(c, c.s === sym)).join("") || `<p class="empty">${T("Eşleşen piyasa yok.", "No matching markets.")}</p>`;
+    $("#more").hidden = l.length <= limit;
+    $("#grid").querySelectorAll("[data-s]").forEach((b) => (b.onclick = () => { sym = b.dataset.s; drawDetail(true); $("#grid").querySelectorAll("[data-s]").forEach((x) => x.setAttribute("aria-pressed", x === b)); $("#detail").scrollIntoView({ behavior: "smooth", block: "start" }); }));
   };
-  $("#sort").querySelectorAll("[data-s]").forEach((b) => (b.onclick = () => { sort = b.dataset.s; $("#sort").querySelectorAll("[data-s]").forEach((x) => x.setAttribute("aria-pressed", x === b)); drawLs(); }));
-  addEventListener("resize", () => G.heatmap($("#heat"), sym));
-  document.addEventListener("glance:data", drawLs);
-  G.ready.then(() => { drawHeat(); drawLs(); });
+  const drawSub = () => {
+    const n = G.COINS.length, hip = G.COINS.filter((c) => c.dex).length;
+    $("#sub").textContent = G.dataMode === "live"
+      ? T(`${n} piyasa · ${hip} tanesi kripto dışı (HIP-3) · Hyperliquid · canlı`, `${n} markets · ${hip} outside crypto (HIP-3) · Hyperliquid · live`)
+      : T("Örnek veri: Hyperliquid'e ulaşılamadı.", "Sample data: Hyperliquid could not be reached.");
+  };
+  const drawTf = () => { $("#tf").innerHTML = ["15m", "1h", "4h", "1d"].map((t) => `<button type="button" class="chip" data-tf="${t}" aria-pressed="${t === tf}">${G.TF_LABEL[t]}</button>`).join(""); $("#tf").querySelectorAll("[data-tf]").forEach((b) => (b.onclick = () => { tf = b.dataset.tf; drawTf(); drawDetail(true); })); };
+  const drawHead = () => {
+    const c = G.coin(sym); if (!c) return;
+    $("#d-name").innerHTML = `<span class="mk-ic ic-${c.cat}">${esc(c.s.replace(/^k(?=[A-Z])/, "").slice(0, 2))}</span>${esc(c.s)}<small class="faint" style="font-size:.9rem;font-weight:600">${G.catName(c.cat)}${c.dex ? " · " + esc(c.dex) : ""}</small>`;
+    const px = $("#d-px"), txt = fmt.price(c.p);
+    if (px.textContent && px.textContent !== txt) { px.classList.remove("flash-up", "flash-down"); void px.offsetWidth; px.classList.add(c.p >= (px._p || c.p) ? "flash-up" : "flash-down"); }
+    px.textContent = txt; px._p = c.p;
+    $("#d-chg").textContent = fmt.pct(c.c); $("#d-chg").className = "chg " + G.cls(c.c);
+  };
+  const drawDetail = (redrawChart) => {
+    const c = G.coin(sym); if (!c) return;
+    drawHead();
+    $("#d-stats").innerHTML = [
+      [T("24s hacim", "24h volume"), fmt.big(c.v) + " USDC"], ["Open interest", fmt.big(c.oi) + " USDC"],
+      [T("Funding (saatlik)", "Funding (hourly)"), `<span class="${G.cls(-c.f)}">${G.fmtFunding(c.f)}</span>`], [T("Kaldıraç sınırı", "Max leverage"), (c.maxLev || "—") + "x"],
+      [T("24s önceki fiyat", "Price 24h ago"), c.prev ? fmt.price(c.prev) : "—"], [T("Kategori", "Category"), G.catName(c.cat)],
+    ].map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join("");
+    $("#d-plan").href = "asistan.html?sym=" + encodeURIComponent(c.s);
+    $("#d-note").textContent = c.f > 0 ? T("Pozitif funding: long'lar short'lara saatlik ödüyor.", "Positive funding: longs pay shorts every hour.") : T("Negatif funding: short'lar long'lara saatlik ödüyor.", "Negative funding: shorts pay longs every hour.");
+    if (redrawChart) { if (chartRef) chartRef.remove(); chartRef = G.chart($("#chart"), sym, tf); }
+  };
+  $("#sort").querySelectorAll("[data-s]").forEach((b) => (b.onclick = () => { sort = b.dataset.s; $("#sort").querySelectorAll("[data-s]").forEach((x) => x.setAttribute("aria-pressed", x === b)); drawGrid(); }));
+  $("#q").oninput = (e) => { q = e.target.value.trim().toLowerCase(); limit = PAGE; drawGrid(); };
+  $("#more").onclick = () => { limit += PAGE; drawGrid(); };
+  document.addEventListener("glance:tick", () => { G.refreshCards($("#grid")); drawHead(); });
+  document.addEventListener("glance:data", () => { drawCats(); drawSub(); drawDetail(false); if (sort !== "v") return; drawGrid(); });
+  document.addEventListener("glance:theme", () => drawDetail(true));
+  G.ready.then(() => {
+    if (cat !== "all" && !G.CATS.some((k) => k.id === cat)) cat = "all";
+    drawCats(); drawSub(); drawTf(); drawGrid(); drawDetail(true);
+  });
 })();
 </script>
 </body>

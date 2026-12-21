@@ -1,4 +1,4 @@
-/* GLANCE tasarım sistemi (TimosAI arayüz temelinden): koyu mürekkep zemin, amber vurgu, krem metin. */
+/* GLANCE design system base: dark ink background, accent colour, light text. The market skin in hl.css overrides the colours. */
 :root {
   --ink-950: #0a0f1a;
   --ink-900: #0d1320;

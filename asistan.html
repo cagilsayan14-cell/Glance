@@ -5,8 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title data-tr="Asistan · GLANCE">Assistant · GLANCE</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&display=swap">
   <link rel="stylesheet" href="css/app.css">
   <link rel="stylesheet" href="css/glance.css">
+  <link rel="stylesheet" href="css/hl.css">
 </head>
 <body data-page="asistan">
 <main id="main" tabindex="-1">
@@ -30,7 +33,7 @@
     <div class="grid">
       <section class="card">
         <div class="chart-top">
-          <h2><span id="c-sym">ETH/USDT</span> <small class="mono" id="c-px"></small></h2>
+          <h2><span id="c-sym">ETH/USDC</span> <small class="mono" id="c-px"></small></h2>
           <div class="tf" id="tf"></div>
         </div>
         <div class="chart-wrap" id="chart"></div>
@@ -44,7 +47,7 @@
     <div class="grid">
       <section class="card">
         <div class="tabs" role="tablist" id="rtabs">
-          <button role="tab" aria-selected="true" data-t="ls">Long/Short</button>
+          <button role="tab" aria-selected="true" data-t="oi" title="Open interest">OI</button>
           <button role="tab" aria-selected="false" data-t="liq" data-tr="Likidasyon">Liquidations</button>
           <button role="tab" aria-selected="false" data-t="fund">Funding</button>
         </div>

@@ -14,7 +14,7 @@
   // [min, max, decimals, arrow step]: these only keep the maths valid, they are not risk advice.
   const LIMITS = { balance: [1, 1e9, 2, 100], risk: [0.01, 100, 2, 0.1], rr: [0.1, 50, 1, 0.1], maxPos: [1, 100, 0, 1], maxOpen: [0.01, 100, 2, 0.5], stopAtr: [0.1, 20, 1, 0.1] };
   const LABELS = {
-    balance: T("Bakiye (USDT)", "Balance (USDT)"),
+    balance: T("Bakiye (USDC)", "Balance (USDC)"),
     risk: T("İşlem başına risk (%)", "Risk per trade (%)"),
     maxOpen: T("Toplam açık risk (%)", "Total open risk (%)"),
     maxPos: T("En fazla pozisyon", "Max positions"),
@@ -41,8 +41,8 @@
 
   const note = (r) => {
     const per = fmt.money((r.balance * r.risk) / 100), total = fmt.money((r.balance * r.maxOpen) / 100), five = fmt.pr(Math.min(100, r.risk * 5));
-    return T(`İşlem başına ${per} USDT, toplamda en fazla ${total} USDT risk. Üst üste 5 kayıp bakiyenin yaklaşık ${five} kadarı. Stop zorunlu.`,
-      `${per} USDT risk per trade, ${total} USDT at most in total. Five losses in a row cost about ${five} of your balance. Stop required.`)
+    return T(`İşlem başına ${per} USDC, toplamda en fazla ${total} USDC risk. Üst üste 5 kayıp bakiyenin yaklaşık ${five} kadarı. Stop zorunlu.`,
+      `${per} USDC risk per trade, ${total} USDC at most in total. Five losses in a row cost about ${five} of your balance. Stop required.`)
       + (r.maxOpen < r.risk ? ` <b class="down">${T("Toplam açık risk, işlem başına riskten küçük: hiçbir emir geçmez.", "Total open risk is below risk per trade: no order can pass.")}</b>` : "");
   };
   // Only the edited value and the note are repainted, so focus and pending clicks are not lost.
@@ -87,8 +87,8 @@
       { id: "stop", ok: stopOk, text: stopOk ? B("Stop tanımlı", "Stop set") : B("Stop geçersiz", "Invalid stop") },
       { id: "target", ok: targetOk, text: targetOk ? B("Hedef geçerli", "Target valid") : B("Hedef geçersiz", "Invalid target") },
       { id: "rr", ok: rrOk, text: both((l) => `R:R 1:${num(rr, 1, l)} ${rrOk ? "≥" : "<"} 1:${num(lim.rr, 1, l)}`) },
-      { id: "risk", ok: riskOk, text: both((l, tr) => `${tr ? "Risk (kayma dahil)" : "Risk (incl. slippage)"} ${money(risk, l)} ${le(riskOk)} ${money(cap, l)} USDT`) },
-      { id: "total", ok: totalOk, text: both((l, tr) => `${tr ? "Toplam açık risk" : "Total open risk"} ${money(total, l)} ${le(totalOk)} ${money(totalCap, l)} USDT`) },
+      { id: "risk", ok: riskOk, text: both((l, tr) => `${tr ? "Risk (kayma dahil)" : "Risk (incl. slippage)"} ${money(risk, l)} ${le(riskOk)} ${money(cap, l)} USDC`) },
+      { id: "total", ok: totalOk, text: both((l, tr) => `${tr ? "Toplam açık risk" : "Total open risk"} ${money(total, l)} ${le(totalOk)} ${money(totalCap, l)} USDC`) },
       { id: "pos", ok: posOk, text: B(`Açık pozisyon ${openCount}/${lim.maxPos}`, `Open positions ${openCount}/${lim.maxPos}`) },
     ];
     return checks;

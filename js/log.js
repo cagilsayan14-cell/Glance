@@ -18,15 +18,16 @@
     return H.map((v) => (v >>> 0).toString(16).padStart(8, "0")).join("");
   };
 
-  const KEY = "glance-log-v2";
-  const body = (e) => JSON.stringify([e.id, e.t, e.mode, e.kind, e.sym, e.side, e.title, e.prev]);
+  // v3: the hash also covers the reason and the checks. v2 logs use the older hash, so they are left untouched.
+  const KEY = "glance-log-v3";
+  const body = (e) => JSON.stringify([e.id, e.t, e.mode, e.kind, e.sym, e.side, e.title, e.why, e.checks, e.prev]);
   const seed = () => {
     const now = Date.now(), H = 3600e3, out = [];
     const B = G.B;
     const S = [
       [-30, "algo", "ok", "BTC", "long", B("Orta risk · BTC long açıldı", "Medium risk · BTC long opened"), B("Fiyat 4s trendin üstünde, R:R 1:2,6 ≥ 1:2. Büyüklük 0,021 BTC, risk 100 USDT.", "Price above the 4h trend, R:R 1:2.6 ≥ 1:2. Size 0.021 BTC, risk 100 USDT."), [B("Stop tanımlı", "Stop set"), "R:R 1:2.6 ≥ 1:2", B("Risk 100 ≤ 100 USDT", "Risk 100 ≤ 100 USDT"), B("Açık pozisyon 1/3", "Open positions 1/3")]],
       [-26, "algo", "no", "SUI", "long", B("Orta risk · SUI reddedildi", "Medium risk · SUI rejected"), B("Hesaplanan R:R 1:1,4, profil en az 1:2 istiyor. Emir gönderilmedi.", "Computed R:R 1:1.4, the profile requires at least 1:2. No order sent."), [B("Stop tanımlı", "Stop set"), "✕ R:R 1:1.4 < 1:2"]],
-      [-20, "asistan", "ok", "ETH", "long", B("Asistan · ETH long onaylandı", "Assistant · ETH long approved"), B("Kullanıcı onayı ile gönderildi. Likidasyon kümesi altta, stop onun altına kondu.", "Sent after user approval. A liquidation cluster sits below; the stop was placed under it."), [B("Stop tanımlı", "Stop set"), "R:R 1:2.5 ≥ 1:2", "Risk 100 ≤ 100 USDT", B("Kullanıcı onayı", "User approval")]],
+      [-20, "asistan", "ok", "ETH", "long", B("Asistan · ETH long onaylandı", "Assistant · ETH long approved"), B("Kullanıcı onayı ile gönderildi. Stop, son 14 mumun ortalama aralığının 1,5 katı uzağa kondu.", "Sent after user approval. The stop was placed 1.5× the average range of the last 14 candles away."), [B("Stop tanımlı", "Stop set"), "R:R 1:2.5 ≥ 1:2", "Risk 100 ≤ 100 USDT", B("Kullanıcı onayı", "User approval")]],
       [-9, "algo", "info", "BTC", "long", B("BTC stop girişe çekildi", "BTC stop moved to entry"), B("Fiyat 1R yol aldı, kural gereği stop giriş seviyesine taşındı.", "Price moved 1R; by rule the stop was moved to break-even."), [B("Kural: 1R sonrası başabaş", "Rule: break-even after 1R")]],
       [-3, "asistan", "no", "PEPE", "short", B("Asistan · PEPE iptal edildi", "Assistant · PEPE cancelled"), B("Kullanıcı öneriyi iptal etti. Emir gönderilmedi.", "The user cancelled the proposal. No order sent."), [B("Kullanıcı iptali", "User cancelled")]],
     ];

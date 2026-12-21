@@ -22,6 +22,11 @@ Orders never reach an exchange (paper trading).
 If OKX can't be reached, the demo falls back to sample data and the header shows **Sample data** instead of **Live · OKX**.
 No API keys are used; only public, read-only endpoints.
 
+## Risk settings
+
+Balance, risk per trade, total open risk, max positions, min R:R and stop distance are set by each user and saved in the browser.
+The High / Medium / Low profiles only provide starting values. Every order must pass the same risk gate (`js/risk.js`); the assistant runs it again on approval.
+
 ## Pages
 
 | Page | Content |

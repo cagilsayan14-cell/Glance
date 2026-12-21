@@ -53,70 +53,92 @@
   const whyStop = () => think(700, (d) => {
     d.remove();
     if (!prop) return say(T("Henüz bir öneri yok. Önce bir parite için plan çıkaralım.", "No proposal yet. Let's plan a pair first."));
-    say(T(`Stop, son ${G.HZ_NAME[plan.horizon].toLowerCase()} mumlarının ortalama oynaklığının 1,5 katı uzakta ve ${prop.side === "long" ? "alttaki" : "üstteki"} likidasyon kümesinin ötesinde. Böylece sıradan bir iğne pozisyonu kapatmaz.`,
-      `The stop sits 1.5× the average range of recent ${G.HZ_NAME[plan.horizon].toLowerCase()} candles away, beyond the liquidation cluster ${prop.side === "long" ? "below" : "above"}. An ordinary wick won't close the position.`));
+    const src = prop.sample ? T(" Mumlar örnek veri.", " The candles are sample data.") : "", tfl = G.TF_LABEL[G.HZ_TF[prop.horizon]], mult = fmt.usd(prop.stopAtr, 1);
+    say(T(`Stop girişten ${fmt.price(prop.dist)} USDT uzakta: ${tfl} grafikteki son 14 mumun ortalama aralığı × ${mult}. Çarpanı planından değiştirebilirsin. Bu hesapta likidasyon haritası kullanılmıyor ve sert bir hareket stopu yine de çalıştırabilir.${src}`,
+      `The stop is ${fmt.price(prop.dist)} USDT from entry: the average range of the last 14 candles on the ${tfl} chart × ${mult}. You can change the multiplier in your plan. The liquidation map isn't used here, and a sharp move can still hit the stop.${src}`));
   });
 
-  // ---- Proposal engine (demo logic on real or sample candles) ----
-  const atr = (d, n = 14) => d.slice(-n).reduce((s, x) => s + (x.high - x.low), 0) / n;
+  // ---- Proposal engine (demo rules on real or sample candles) ----
+  // The reasons shown to the user are built from the same values that pick the side and the stop.
+  const CROWD_LONG = 65, CROWD_FUNDING = 0.012, MA_N = 50, MA_GAP = -1.5;
+  const explain = ({ c, data, hz, gap, n, below, crowded, side, dist, stopAtr }) => {
+    const met = (v) => (v ? T("sağlandı", "met") : T("sağlanmadı", "not met"));
+    const candles = data.sample ? T(" (örnek mum verisi)", " (sample candles)") : "";
+    const crowd = c.lsLive && c.fLive ? "" : T(" (tahmini veri içerir)", " (includes estimated data)");
+    const why = side === "long" ? T("İki short kuralı da sağlanmadı; bu durumda varsayılan yön long.", "Neither short rule was met, so the default side is long.")
+      : below && crowded ? T("İki short kuralı da sağlandı; yön short.", "Both short rules were met, so the side is short.")
+      : T(`Short için tek kural yeterli: ${below ? "fiyat kuralı" : "kalabalık kuralı"} sağlandı.`, `One rule is enough for a short: the ${below ? "price" : "crowding"} rule was met.`);
+    return [
+      T(`Fiyat, ${G.TF_LABEL[hz]} grafikte son ${n} mumun ortalamasına göre ${fmt.pct(gap)}${candles}. Fiyat kuralı (${fmt.pct(MA_GAP)} altı): ${met(below)}.`,
+        `Price is ${fmt.pct(gap)} from its ${n}-candle average on the ${G.TF_LABEL[hz]} chart${candles}. Price rule (below ${fmt.pct(MA_GAP)}): ${met(below)}.`),
+      T(`Hesapların ${fmt.pr(c.l)} kadarı long, funding ${fmt.pct(c.f, 3)}${crowd}. Kalabalık kuralı (long en az ${fmt.pr(CROWD_LONG)} ve funding ${fmt.pct(CROWD_FUNDING, 3)} üstü): ${met(crowded)}.`,
+        `${fmt.pr(c.l)} of accounts are long, funding is ${fmt.pct(c.f, 3)}${crowd}. Crowding rule (at least ${fmt.pr(CROWD_LONG)} long and funding above ${fmt.pct(CROWD_FUNDING, 3)}): ${met(crowded)}.`),
+      why,
+      T(`Stop girişten ${fmt.price(dist)} USDT uzakta: son 14 mumun ortalama aralığı × ${fmt.usd(stopAtr, 1)} (senin ayarın)${candles}.`,
+        `The stop is ${fmt.price(dist)} USDT from entry: the average range of the last 14 candles × ${fmt.usd(stopAtr, 1)} (your setting)${candles}.`),
+    ];
+  };
   const propose = (s) => {
     sym = s; prop = null; $("#proposal-slot").innerHTML = ""; drawChart(); drawRight();
     think(1200, async (d) => {
-      const c = G.coin(s), data = await G.getCandles(s, G.HZ_TF[plan.horizon]); d.remove();
-      const last = c.live ? c.p : data.at(-1).close, ema = data.slice(-50).reduce((a, x) => a + x.close, 0) / Math.min(50, data.length);
-      const side = (c.l >= 65 && c.f > 0.012) || last < ema * 0.985 ? "short" : "long";
-      const dist = atr(data) * 1.5, rr = Math.max(plan.rr, 2.5);
-      const entry = last, stop = side === "long" ? entry - dist : entry + dist;
-      const fill = side === "long" ? entry * 1.0005 : entry * 0.9995;
-      const target = side === "long" ? fill + Math.abs(fill - stop) * rr : fill - Math.abs(fill - stop) * rr;
-      const riskUsd = 100 * plan.risk, qty = riskUsd / Math.abs(fill - stop);
-      prop = { sym: s, side, entry, stop, target, qty, riskUsd, rr: Math.abs(target - fill) / Math.abs(fill - stop), notional: qty * fill };
-      const hz = G.HZ_NAME[plan.horizon].toLowerCase();
-      reasons = side === "long"
-        ? [T(`Fiyat ${hz} grafikte son 50 mumun ortalamasının üstünde.`, `Price is above the 50-candle average on the ${hz} chart.`),
-           T(`Long/short ${fmt.pr(c.l)}/${fmt.pr(100 - c.l)}: kalabalık aşırı tek tarafa yığılmamış.`, `Long/short ${fmt.pr(c.l)}/${fmt.pr(100 - c.l)}: positioning isn't overcrowded.`),
-           T("Alt tarafta likidasyon kümesi var; stop onun altında.", "There's a liquidation cluster below; the stop sits under it.")]
-        : [T(`Hesapların ${fmt.pr(c.l)}'i long ve funding ${fmt.pct(c.f, 3)}: long tarafı kalabalık.`, `${fmt.pr(c.l)} of accounts are long and funding is ${fmt.pct(c.f, 3)}: the long side is crowded.`),
-           T("Fiyat ortalamanın altında, momentum aşağı.", "Price is below its average; momentum points down."),
-           T("Stop üstteki likidasyon kümesinin ötesinde.", "The stop sits beyond the liquidation cluster above.")];
+      const { horizon, stopAtr } = plan, hz = G.HZ_TF[horizon];
+      const c = G.coin(s), data = await G.getCandles(s, hz); d.remove();
+      const recent = data.slice(-MA_N), n = recent.length, ma = recent.reduce((a, x) => a + x.close, 0) / n;
+      const entry = c.live ? c.p : data.at(-1).close, gap = (entry / ma - 1) * 100;
+      const below = gap < MA_GAP, crowded = c.l >= CROWD_LONG && c.f > CROWD_FUNDING;
+      const side = below || crowded ? "short" : "long", dist = G.avgRange(data) * stopAtr;
+      prop = { ...G.buildOrder({ sym: s, side, entry, dist, rr: plan.rr }, plan), horizon, stopAtr, dist, sample: !!data.sample };
+      reasons = explain({ c, data, hz, gap, n, below, crowded, side, dist, stopAtr });
       say(T(`<b>${c.s}</b> için bir ${side} kurulumu var. Detaylar grafiğin altında; onaylarsan emir paper hesaba gider.`, `There's a ${side} setup on <b>${c.s}</b>. Details are under the chart; approve and the order goes to the paper account.`));
       renderProp(); drawChart();
     });
   };
 
+  // Always checked against the current plan, both when the card is drawn and again on approval.
+  const gate = (p) => {
+    const open = orders.filter((o) => o.state === "open");
+    return G.riskGate(p, plan, open.length, open.reduce((s, o) => s + o.riskUsd, 0))
+      .concat({ id: "fresh", ok: p.horizon === plan.horizon && p.stopAtr === plan.stopAtr, text: B("Güncel vade ve stop ayarı", "Current horizon and stop setting") });
+  };
   const renderProp = () => {
-    const p = prop, open = orders.filter((o) => o.state === "open").length;
-    const checks = [[T("Stop tanımlı", "Stop set"), true], [`R:R ${fmt.rr(p.rr)} ≥ ${fmt.rr(plan.rr)}`, p.rr >= plan.rr - 0.01], [`Risk ${fmt.usd(p.riskUsd, 0)} ≤ ${fmt.usd(100 * plan.risk, 0)} USDT`, true], [T(`Açık pozisyon ${open}/${plan.maxPos}`, `Open positions ${open}/${plan.maxPos}`), open < plan.maxPos], [T("Kayma dahil", "Slippage included"), true]];
-    const ok = checks.every((x) => x[1]);
+    const p = prop, checks = gate(p), ok = G.gatePassed(checks);
+    const rrs = [...new Set([1, 1.25, 1.5, 2].map((k) => +(plan.rr * k).toFixed(1)))];
     $("#proposal-slot").innerHTML = `<div class="proposal">
-      <header><h3>${p.sym}/USDT · <span class="${p.side === "long" ? "up" : "down"}">${side$(p.side)}</span> · ${G.HZ_NAME[plan.horizon]}</h3><span class="badge ${ok ? "badge-ok" : "badge-bad"}">${ok ? T("Risk kapısı geçti", "Risk gate passed") : T("Risk kapısı reddetti", "Risk gate rejected")}</span></header>
+      <header><h3>${p.sym}/USDT · <span class="${p.side === "long" ? "up" : "down"}">${side$(p.side)}</span> · ${G.HZ_NAME[p.horizon]}</h3><span class="badge ${ok ? "badge-ok" : "badge-bad"}">${ok ? T("Risk kapısı geçti", "Risk gate passed") : T("Risk kapısı reddetti", "Risk gate rejected")}</span></header>
       <div class="lv"><div class="en"><span>${T("Giriş", "Entry")}</span><b>${fmt.price(p.entry)}</b></div><div class="st"><span>Stop</span><b>${fmt.price(p.stop)}</b></div><div class="tg"><span>${T("Hedef", "Target")}</span><b>${fmt.price(p.target)}</b></div><div><span>R:R</span><b>${fmt.rr(p.rr)}</b></div></div>
-      <div class="lv"><div><span>${T("Büyüklük", "Size")}</span><b>${fmt.qty(p.qty)} ${p.sym}</b></div><div><span>${T("Pozisyon", "Notional")}</span><b>${fmt.usd(p.notional, 0)} USDT</b></div><div><span>Risk</span><b>${fmt.usd(p.riskUsd, 0)} USDT</b></div><div><span>${T("Kazanç", "Reward")}</span><b class="up">+${fmt.usd(p.riskUsd * p.rr, 0)} USDT</b></div></div>
+      <div class="lv"><div><span>${T("Büyüklük", "Size")}</span><b>${fmt.qty(p.qty)} ${p.sym}</b></div><div><span>${T("Pozisyon", "Notional")}</span><b>${fmt.money(p.notional)} USDT</b></div><div><span>Risk</span><b>${fmt.money(p.riskUsd)} USDT</b></div><div><span>${T("Kazanç", "Reward")}</span><b class="up">+${fmt.money(p.riskUsd * p.rr)} USDT</b></div></div>
       <ul class="why">${reasons.map((r) => `<li>${r}</li>`).join("")}</ul>
-      <div class="gate">${checks.map(([t, v]) => `<span class="${v ? "" : "no"}">${v ? "✓" : "✕"} ${t}</span>`).join("")}</div>
+      <div class="gate">${checks.map((c) => `<span class="${c.ok ? "" : "no"}">${c.ok ? "✓" : "✕"} ${G.tx(c.text)}</span>`).join("")}</div>
       <div class="actions">
         <button class="btn btn-primary" id="p-ok" ${ok ? "" : "disabled"}>${T("Onayla ve gönder", "Approve & send")}</button>
-        <div class="segment" role="group" aria-label="R:R">${[2, 2.5, 3, 4].map((v) => `<button type="button" data-rr="${v}" aria-pressed="${Math.abs(p.rr - v) < 0.05}">${fmt.rr(v)}</button>`).join("")}</div>
+        <div class="segment" role="group" aria-label="R:R">${rrs.map((v) => `<button type="button" data-rr="${v}" aria-pressed="${Math.abs(p.rr - v) < 0.05}">${fmt.rr(v)}</button>`).join("")}</div>
+        ${ok ? "" : `<button class="btn" id="p-redo">${T("Güncel planla yeniden hesapla", "Recalculate with current plan")}</button>`}
         <button class="btn btn-ghost" id="p-no">${T("İptal", "Cancel")}</button>
       </div></div>`;
     $("#p-ok").onclick = approve;
+    if (!ok) $("#p-redo").onclick = () => propose(p.sym);
     $("#p-no").onclick = () => {
       G.log.add({ mode: "asistan", kind: "no", sym: p.sym, side: p.side, title: B(`Asistan · ${p.sym} iptal edildi`, `Assistant · ${p.sym} cancelled`), why: B("Kullanıcı öneriyi iptal etti. Emir gönderilmedi.", "The user cancelled the proposal. No order sent."), checks: [B("Kullanıcı iptali", "User cancelled")] });
       prop = null; $("#proposal-slot").innerHTML = ""; drawChart(); say(T("Tamam, iptal ettim. Kayda da yazdım.", "Done, cancelled and logged."));
     };
     $("#proposal-slot").querySelectorAll("[data-rr]").forEach((b) => (b.onclick = () => {
-      const rr = +b.dataset.rr, fill = p.side === "long" ? p.entry * 1.0005 : p.entry * 0.9995, d = Math.abs(fill - p.stop);
-      p.target = p.side === "long" ? fill + d * rr : fill - d * rr; p.rr = rr;
+      p.rr = +b.dataset.rr; p.target = G.targetFor(p, p.rr);
       renderProp(); drawChart();
     }));
   };
 
   const approve = () => {
-    const p = prop;
+    const p = prop; if (!p) return;
+    const checks = gate(p);
+    if (!G.gatePassed(checks)) {
+      G.log.add({ mode: "asistan", kind: "no", sym: p.sym, side: p.side, title: B(`Asistan · ${p.sym} reddedildi`, `Assistant · ${p.sym} rejected`), why: B("Onay anındaki risk kontrolü geçmedi. Emir gönderilmedi.", "The risk check at approval failed. No order sent."), checks: G.gateLog(checks) });
+      G.toast(T("Emir gönderilmedi: güncel risk ayarlarına uymuyor.", "Order not sent: it doesn't fit your current risk settings."));
+      return renderProp();
+    }
     orders.unshift({ ...p, state: "open" });
     G.log.add({ mode: "asistan", kind: "ok", sym: p.sym, side: p.side, title: B(`Asistan · ${p.sym} ${p.side} onaylandı`, `Assistant · ${p.sym} ${p.side} approved`),
       why: B(`Kullanıcı onayı ile paper hesaba gönderildi. Giriş ${p.entry}, stop ${p.stop.toPrecision(6)}, hedef ${p.target.toPrecision(6)}.`, `Sent to the paper account after user approval. Entry ${p.entry}, stop ${p.stop.toPrecision(6)}, target ${p.target.toPrecision(6)}.`),
-      checks: [B("Stop tanımlı", "Stop set"), `R:R 1:${p.rr.toFixed(1)}`, `Risk ${Math.round(p.riskUsd)} USDT`, B("Kullanıcı onayı", "User approval")] });
+      checks: [...G.gateLog(checks), B("Kullanıcı onayı", "User approval")] });
     G.toast(T(`<b>${p.sym}</b> emri gönderildi · paper`, `<b>${p.sym}</b> order sent · paper`));
     say(T('Emir gönderildi. Stop ve hedef emirleri de bekliyor. Kararı <a href="kayit.html">karar kaydına</a> yazdım.', 'Order sent, with stop and target orders resting. I wrote the decision to the <a href="kayit.html">decision log</a>.'));
     prop = null; $("#proposal-slot").innerHTML = ""; drawQueue(); drawChart();
@@ -138,8 +160,15 @@
     think(700, (d) => { d.remove(); say(T("Bir parite adı yazarsan (örn. BTC, SOL) veri üzerinden plan çıkarırım. Planın ayarları solda.", "Name a pair (e.g. BTC, SOL) and I'll build a plan from the data. Your plan settings are on the left.")); });
   };
 
+  let lastHz = "swing";
+  const onPlan = (st) => {
+    if (!ready) return;
+    if (st.horizon !== lastHz) { lastHz = st.horizon; tf = G.HZ_TF[st.horizon]; drawTf(); drawChart(); }
+    quick();
+    if (prop) renderProp(); // an open proposal is re-checked against the new settings
+  };
   G.ready.then(() => {
-    plan = G.planPicker($("#picker"), { pairLimit: 10, value: { pairs: ["BTC", "ETH", "SOL"], horizon: "swing", rr: 2, risk: 1, maxPos: 2 }, onChange: (st) => { if (!ready) return; tf = G.HZ_TF[st.horizon]; drawTf(); drawChart(); quick(); } });
+    plan = G.planPicker($("#picker"), { pairLimit: 10, value: { pairs: ["BTC", "ETH", "SOL"], horizon: "swing" }, onChange: onPlan });
     tf = G.HZ_TF[plan.horizon];
     ready = true; idle(); drawTf(); drawChart(); drawRight(); drawQueue(); quick();
     say(T(`Merhaba. Planın: <b>${plan.pairs.join(", ")}</b>, ${G.HZ_NAME[plan.horizon].toLowerCase()}, en az ${fmt.rr(plan.rr)}. Hangi parite için bakayım?`, `Hi. Your plan: <b>${plan.pairs.join(", ")}</b>, ${G.HZ_NAME[plan.horizon].toLowerCase()}, min ${fmt.rr(plan.rr)}. Which pair should I look at?`));

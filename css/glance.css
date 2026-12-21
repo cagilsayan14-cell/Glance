@@ -43,6 +43,9 @@ em.up, em.down { font-style: normal; }
 .stepper button { width: 36px; height: 34px; border: 0; background: transparent; color: var(--text); font-size: 1.1rem; cursor: pointer; }
 .stepper b { min-width: 26px; text-align: center; }
 .pick-note { margin: 0; font-size: .8rem; }
+.risk-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 8px; align-items: end; }
+.risk-grid label { display: grid; gap: 4px; font-size: .8rem; color: var(--muted); }
+.risk-grid input { width: 100%; min-height: 40px; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font: inherit; font-size: .95rem; font-variant-numeric: tabular-nums; }
 @media (max-width: 480px) { .pick-cards { grid-template-columns: 1fr; } }
 
 /* Asistan */

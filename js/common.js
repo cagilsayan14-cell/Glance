@@ -26,7 +26,8 @@
     price: (p) => nf(G.dec(p)).format(p),
     usd: (v, d = 2) => nf(d).format(v),
     pct: (v, d = 2) => (v > 0 ? "+" : "") + nf(d).format(v) + "%",
-    pr: (v) => (lang === "en" ? nf(v % 1 ? 1 : 0).format(v) + "%" : "%" + nf(v % 1 ? 1 : 0).format(v)),
+    pr: (v) => { const n = new Intl.NumberFormat(LOC, { maximumFractionDigits: 2 }).format(v); return lang === "en" ? n + "%" : "%" + n; },
+    money: (v) => nf(Math.abs(v) < 100 ? 2 : 0).format(v), // small accounts need the decimals
     big: (v) => (v >= 1e9 ? nf(2).format(v / 1e9) + T(" mr", "B") : v >= 1e6 ? nf(0).format(v / 1e6) + T(" mn", "M") : nf(0).format(v)),
     rr: (v) => "1:" + nf(1).format(v),
     qty: (q) => nf(q < 1 ? 4 : q < 100 ? 2 : 0).format(q),
@@ -117,7 +118,9 @@
       p = c;
     }
     const k = G.coin(sym).p / raw.at(-1).c;
-    return raw.map((x, i) => ({ time: now - (n - 1 - i) * step + tzShift, open: x.o * k, high: x.h * k, low: x.l * k, close: x.c * k, value: x.v }));
+    const out = raw.map((x, i) => ({ time: now - (n - 1 - i) * step + tzShift, open: x.o * k, high: x.h * k, low: x.l * k, close: x.c * k, value: x.v }));
+    out.sample = true; // lets the assistant say when its numbers come from sample candles
+    return out;
   };
   const cache = {};
   G.getCandles = async (sym, tf) => {
@@ -274,11 +277,11 @@
     setTimeout(() => t.remove(), 4200);
   };
 
-  // ---------- Plan picker (no typing, selections only) ----------
+  // ---------- Plan picker (pairs, horizon and the user's own risk settings; needs risk.js) ----------
   G.HZ_TF = { scalp: "15m", swing: "1h", pozisyon: "4h" };
   G.HZ_NAME = { scalp: T("Kısa vade", "Short-term"), swing: "Swing", pozisyon: T("Uzun vade", "Long-term") };
   G.planPicker = (box, opts = {}) => {
-    const st = Object.assign({ pairs: ["BTC", "ETH"], horizon: "swing", rr: 2, risk: 1, maxPos: 2 }, opts.value || {});
+    const st = Object.assign({ pairs: ["BTC", "ETH"], horizon: "swing" }, opts.value || {}, G.riskFor("user"));
     const HZ = [["scalp", T("15dk – 1s · saatler", "15m – 1h · hours")], ["swing", T("1s – 4s · günler", "1h – 4h · days")], ["pozisyon", T("4s – 1g · haftalar", "4h – 1D · weeks")]];
     const draw = () => {
       box.innerHTML = `
@@ -286,17 +289,10 @@
         <div class="pick-pairs">${G.COINS.slice(0, opts.pairLimit || 12).map((c) => `<button type="button" class="chip pick" data-pair="${c.s}" aria-pressed="${st.pairs.includes(c.s)}">${c.s}<em class="${G.cls(c.c)}">${G.fmt.pct(c.c, 1)}</em></button>`).join("")}</div></div>
       <div class="pick-group"><div class="pick-h">${T("İşlem vadesi", "Horizon")}</div>
         <div class="pick-cards">${HZ.map(([k, d]) => `<button type="button" class="pick-card" data-hz="${k}" aria-pressed="${st.horizon === k}"><b>${G.HZ_NAME[k]}</b><span>${d}</span></button>`).join("")}</div></div>
-      <div class="pick-row">
-        <div class="pick-group"><div class="pick-h">${T("En az R:R", "Min R:R")}</div><div class="segment">${[1.5, 2, 3, 4].map((v) => `<button type="button" data-rr="${v}" aria-pressed="${st.rr === v}">${G.fmt.rr(v)}${v === 4 ? "+" : ""}</button>`).join("")}</div></div>
-        <div class="pick-group"><div class="pick-h">${T("İşlem başına risk", "Risk per trade")}</div><div class="segment">${[0.5, 1, 2].map((v) => `<button type="button" data-risk="${v}" aria-pressed="${st.risk === v}">${G.fmt.pr(v)}</button>`).join("")}</div></div>
-        <div class="pick-group"><div class="pick-h">${T("Aynı anda en fazla", "Max open")}</div><div class="stepper"><button type="button" data-step="-1" aria-label="-">−</button><b>${st.maxPos}</b><button type="button" data-step="1" aria-label="+">+</button></div></div>
-      </div>
-      <p class="faint pick-note">${T(`Bakiye 10.000 USDT · her işlemde en fazla ${G.fmt.usd(100 * st.risk, 0)} USDT risk · stop zorunlu`, `Balance 10,000 USDT · max ${G.fmt.usd(100 * st.risk, 0)} USDT risk per trade · stop required`)}</p>`;
+      <div class="pick-group"><div class="pick-h">${T("Risk ayarların", "Your risk settings")}</div><div data-risk-box></div></div>`;
+      G.riskEditor(box.querySelector("[data-risk-box]"), "user", (k, v) => { st[k] = v; opts.onChange && opts.onChange(st); });
       box.querySelectorAll("[data-pair]").forEach((b) => (b.onclick = () => { const s = b.dataset.pair; st.pairs = st.pairs.includes(s) ? st.pairs.filter((x) => x !== s) : st.pairs.concat(s); if (!st.pairs.length) st.pairs = [s]; draw(); }));
       box.querySelectorAll("[data-hz]").forEach((b) => (b.onclick = () => { st.horizon = b.dataset.hz; draw(); }));
-      box.querySelectorAll("[data-rr]").forEach((b) => (b.onclick = () => { st.rr = +b.dataset.rr; draw(); }));
-      box.querySelectorAll("[data-risk]").forEach((b) => (b.onclick = () => { st.risk = +b.dataset.risk; draw(); }));
-      box.querySelectorAll("[data-step]").forEach((b) => (b.onclick = () => { st.maxPos = Math.min(6, Math.max(1, st.maxPos + +b.dataset.step)); draw(); }));
       opts.onChange && opts.onChange(st);
     };
     draw();

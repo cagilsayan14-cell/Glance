@@ -14,8 +14,8 @@
 <body data-page="kayit">
 <main id="main" tabindex="-1">
   <div class="page-head">
-    <div><h1 data-tr="Karar kaydı">Decision log</h1><p class="muted" data-tr="Ajanın her kararı ve nedeni. Her kayıt bir öncekinin özetini taşır; biri değişirse zincir bozulur.">Every agent decision and its reason. Each entry carries the hash of the previous one; change any entry and the chain breaks.</p></div>
-    <div class="actions"><button class="btn btn-primary" id="verify" data-tr="Zinciri doğrula">Verify chain</button><button class="btn btn-ghost btn-sm" id="tamper" data-tr="Kaydı boz (demo)" title="Demo: edit an entry and watch verification catch it" data-tr-title="Demo: bir kaydı değiştirip doğrulamanın yakalamasını gör">Tamper (demo)</button><button class="btn btn-ghost btn-sm" id="reset" data-tr="Sıfırla">Reset</button></div>
+    <div><h1 data-tr="Karar kaydı">Decision log</h1><p class="muted" data-tr="Ajanın verdiği her karar ve gerekçesi. Her kayıt bir öncekinin özetini (hash) taşır; biri değiştirilirse zincir doğrulamadan geçemez.">Every agent decision and its reason. Each entry carries the hash of the previous one; change any entry and the chain breaks.</p></div>
+    <div class="actions"><button class="btn btn-primary" id="verify" data-tr="Zinciri doğrula">Verify chain</button><button class="btn btn-ghost btn-sm" id="tamper" data-tr="Kaydı değiştir (test)" title="Demo: edit an entry and watch verification catch it" data-tr-title="Demo: bir kaydı değiştirip doğrulamanın yakalamasını gör">Tamper (demo)</button><button class="btn btn-ghost btn-sm" id="reset" data-tr="Sıfırla">Reset</button></div>
   </div>
   <div class="grid">
     <div class="notice" id="vres" hidden></div>
@@ -41,8 +41,8 @@
     const r = G.log.verify(), box = $("#vres"); box.hidden = false;
     box.className = "notice " + (r.ok ? "notice-info" : "notice-warn");
     box.innerHTML = "<div>" + (r.ok
-      ? `<span class="verify-ok">✓ ${T("Zincir sağlam.", "Chain intact.")}</span> ${T(`${r.n} kayıt doğrulandı. Son özet:`, `${r.n} entries verified. Head hash:`)} <span class="mono">${r.head.slice(0, 12)}…</span> ${T("Bu özet istenirse Avalanche C-Chain'e yazılır.", "This hash can optionally be anchored on Avalanche C-Chain.")}`
-      : `<b class="down">✕ ${T("Zincir bozuk.", "Chain broken.")}</b> ${T(`#${r.at} numaralı kayıt sonradan değiştirilmiş. Gerçek sistemde ajan bu durumda kendini durdurur.`, `Entry #${r.at} was modified after the fact. In the real system the agent halts itself here.`)}`) + "</div>";
+      ? `<span class="verify-ok">✓ ${T("Zincir doğrulandı.", "Chain intact.")}</span> ${T(`${r.n} kayıt doğrulandı. Son özet:`, `${r.n} entries verified. Head hash:`)} <span class="mono">${r.head.slice(0, 12)}…</span> ${T("Bu özet istenirse Avalanche C-Chain'e kaydedilebilir.", "This hash can optionally be anchored on Avalanche C-Chain.")}`
+      : `<b class="down">✕ ${T("Zincir doğrulanamadı: bir kayıt değiştirilmiş.", "Chain broken.")}</b> ${T(`#${r.at} numaralı kayıt sonradan değiştirilmiş. Gerçek sistemde ajan bu durumda kendini durdurur.`, `Entry #${r.at} was modified after the fact. In the real system the agent halts itself here.`)}`) + "</div>";
   };
   $("#tamper").onclick = () => { G.log.tamper(); draw(); G.toast(T("Bir kayıt değiştirildi. Şimdi zinciri doğrula.", "An entry was modified. Now verify the chain.")); };
   $("#reset").onclick = () => { G.log.reset(); $("#vres").hidden = true; draw(); };

@@ -9,12 +9,13 @@ Live demo: https://cagilsayan14-cell.github.io/Glance/ (GitHub Pages, served fro
 
 | Area | Owner | Scope |
 |---|---|---|
-| Domain and agent | Çağıl | Hyperliquid adapter, risk gate and sizing, paper engine rules, strategy and backtest, LLM agent (prompt, JSON schema) |
-| Infrastructure | Full-stack teammate | Project skeleton, API, database, auth, WebSocket streaming to the UI, decision log (hash chain), persistence of orders and positions, Docker, deployment |
-| Interface | Emre | Design system, landing page, all screens |
+| Domain and agent | Çağıl (cagilsayan14-cell) | Hyperliquid adapter, risk gate and sizing, paper engine rules, strategy and backtest, LLM agent (prompt, JSON schema) |
+| Infrastructure | emreakturk03-boop | Project skeleton, API, database, auth, WebSocket streaming to the UI, decision log (hash chain), persistence of orders and positions, Docker, deployment |
+| Interface | Emreavci1 | Design system, landing page, all screens |
 
 - Any PR that touches trading logic (prices, sizing, risk, orders, positions, strategy, agent output) needs Çağıl's review.
 - If a task needs a trading rule that `docs/domain.md` does not define, stop and ask; do not invent one.
+- Current tasks and first deliverables: `docs/tasks.md`.
 
 ## Git workflow
 
@@ -73,7 +74,7 @@ Every proposal, rejection, approval, fill, funding payment and close is an entry
 
 ## Target architecture
 
-Final stack is still being confirmed by the team (TypeScript: NestJS + React, or .NET + Angular). Whatever the stack, keep this module split:
+Stack: TypeScript everywhere with pnpm workspaces. NestJS API, React + Vite web app (wagmi/viem for wallets), PostgreSQL. Module split:
 
 ```
 apps/
@@ -81,7 +82,8 @@ apps/
   web/          Assistant, Algo terminal, Market data, Decision log
 packages/
   core/         Pure logic: instruments, risk gate, sizing, liquidation, paper engine, strategy signals (no network, high test coverage)
-  hyperliquid/  Hyperliquid adapter: mainnet market data, testnet execution, agent-wallet signing
+  shared/       Shared domain types (the contract between data layer, API and UI)
+  hyperliquid/  Hyperliquid adapter: mainnet market data (done: read-only info client), testnet execution, agent-wallet signing
   ledger/       Hash-chained decision log + optional Avalanche anchoring
 db/             PostgreSQL schema and migrations (plans, orders, positions, ledger)
 docker-compose.yml   api + web + db
@@ -91,7 +93,8 @@ docker-compose.yml   api + web + db
 
 ## Current state of this repo
 
-- The repo root holds the static demo (plain HTML/CSS/JS, TradingView Lightweight Charts in `vendor/`), published by GitHub Pages. Keep it working until `apps/web` replaces it.
+- `packages/shared` and `packages/hyperliquid` exist; run `pnpm install && pnpm test` from the root. `pnpm hl:smoke` checks the live Hyperliquid API.
+- The repo root also holds the static demo (plain HTML/CSS/JS, TradingView Lightweight Charts in `vendor/`), published by GitHub Pages. Keep it working until `apps/web` replaces it.
 - `docs/GLANCE_Analysis_Report_v1.1.pdf` is the submitted Analysis Report. Do not edit it.
 - `docs/domain.md` is the domain reference, owned by Çağıl.
 - In the demo, proposals come from deterministic rules, not an LLM. Say so honestly wherever the UI describes the agent.

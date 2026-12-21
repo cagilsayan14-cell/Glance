@@ -1,0 +1,12 @@
+[
+  {"universe": [
+    {"name": "BTC", "szDecimals": 5, "maxLeverage": 40, "marginTableId": 56},
+    {"name": "ETH", "szDecimals": 4, "maxLeverage": 25, "marginTableId": 55},
+    {"name": "OLD", "szDecimals": 0, "maxLeverage": 3, "onlyIsolated": true, "isDelisted": true}
+  ], "marginTables": []},
+  [
+    {"funding": "0.0000125", "openInterest": "28000.5", "prevDayPx": "60000.0", "dayNtlVlm": "1500000000.0", "premium": "0.0001", "oraclePx": "60600.0", "markPx": "60600.0", "midPx": "60601.5", "impactPxs": ["60600", "60603"], "dayBaseVlm": "25000"},
+    {"funding": "-0.000004", "openInterest": "410000.2", "prevDayPx": "3000.0", "dayNtlVlm": "800000000.0", "premium": "-0.0002", "oraclePx": "2970.0", "markPx": "2970.0", "midPx": "2970.1", "impactPxs": ["2970", "2970.2"], "dayBaseVlm": "270000"},
+    {"funding": "0.0", "openInterest": "0.0", "prevDayPx": "0.0", "dayNtlVlm": "0.0", "premium": null, "oraclePx": "0.0", "markPx": "0.0", "midPx": null, "impactPxs": null, "dayBaseVlm": "0"}
+  ]
+]

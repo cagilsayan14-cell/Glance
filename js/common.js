@@ -1,4 +1,4 @@
-/* GLANCE shared layer: language (EN/TR), live OKX data with sample fallback, header, theme, charts, plan picker. */
+/* GLANCE shared layer: language (EN/TR), live Hyperliquid data with sample fallback, header, theme, charts, plan picker. */
 (function () {
   const G = (window.G = {});
   const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
@@ -26,76 +26,125 @@
     price: (p) => nf(G.dec(p)).format(p),
     usd: (v, d = 2) => nf(d).format(v),
     pct: (v, d = 2) => (v > 0 ? "+" : "") + nf(d).format(v) + "%",
-    pr: (v) => (lang === "en" ? nf(v % 1 ? 1 : 0).format(v) + "%" : "%" + nf(v % 1 ? 1 : 0).format(v)),
+    pr: (v) => { const n = new Intl.NumberFormat(LOC, { maximumFractionDigits: 2 }).format(v); return lang === "en" ? n + "%" : "%" + n; },
+    money: (v) => nf(Math.abs(v) < 100 ? 2 : 0).format(v), // small accounts need the decimals
     big: (v) => (v >= 1e9 ? nf(2).format(v / 1e9) + T(" mr", "B") : v >= 1e6 ? nf(0).format(v / 1e6) + T(" mn", "M") : nf(0).format(v)),
     rr: (v) => "1:" + nf(1).format(v),
     qty: (q) => nf(q < 1 ? 4 : q < 100 ? 2 : 0).format(q),
   };
   G.cls = (v) => (v > 0 ? "up" : v < 0 ? "down" : "");
 
-  // ---------- Market data: sample values, replaced by OKX live data when reachable ----------
-  // [symbol, price, 24h %, 24h volume USDT, long %, funding % (8h)]
-  G.COINS = [
-    ["BTC", 97180, 1.21, 2.41e9, 61, 0.010], ["ETH", 3418.6, 2.42, 1.37e9, 66, 0.014],
-    ["SOL", 182.4, 4.12, 6.12e8, 58, -0.003], ["XRP", 2.1508, 0.37, 4.02e8, 55, 0.006],
-    ["BNB", 718.27, 1.86, 2.9e8, 52, 0.004], ["DOGE", 0.38214, -2.21, 3.31e8, 48, -0.012],
-    ["AVAX", 24.1007, -1.64, 1.48e8, 71, 0.021], ["LINK", 15.1633, 4.55, 9.6e7, 63, 0.009],
-    ["SUI", 2.7794, -4.41, 1.33e8, 67, 0.018], ["ADA", 0.9212, 0.84, 1.12e8, 57, 0.005],
-    ["DOT", 4.4194, 10.46, 7.4e7, 44, -0.008], ["LTC", 86.7638, -1.07, 6.1e7, 59, 0.007],
-    ["ARB", 0.44733, 20.91, 8.8e7, 39, -0.021], ["OP", 0.78773, 11.39, 5.9e7, 42, -0.006],
-    ["AAVE", 239.45, 19.25, 7.7e7, 64, 0.016], ["PEPE", 0.0000100, -3.53, 2.1e8, 73, 0.034],
-  ].map(([s, p, c, v, l, f]) => ({ s, inst: s + "/USDT", p, c, v, l, f, live: false, lsLive: false, fLive: false }));
-  G.coin = (s) => G.COINS.find((c) => c.s === s);
-  G.dataMode = "sample";
+  // ---------- Market data: Hyperliquid (perps on the main DEX + HIP-3 DEXes), sample data as fallback ----------
+  // Fields used by every page: s (key and label), coin (Hyperliquid id), cat, p (price), c (24h %), v (24h volume, USDC),
+  // f (funding % per hour), oi (open interest, USDC), maxLev, dex, live.
+  const CATS = (G.CATS = [
+    { id: "crypto", tr: "Kripto", en: "Crypto", icon: "₿" },
+    { id: "stock", tr: "Hisse", en: "Stocks", icon: "▲" },
+    { id: "index", tr: "Endeks", en: "Indices", icon: "◆" },
+    { id: "commodity", tr: "Emtia", en: "Commodities", icon: "◉" },
+    { id: "fx", tr: "Döviz", en: "FX", icon: "¤" },
+    { id: "other", tr: "Diğer", en: "Other", icon: "✦" },
+  ]);
+  G.catName = (id) => { const c = CATS.find((x) => x.id === id); return c ? T(c.tr, c.en) : id; };
+  // Hyperliquid gives no asset class for HIP-3 markets, so known tickers are grouped by name.
+  const SET = (s) => new Set(s.split(" "));
+  const INDEX = SET("XYZ100 SPX SP500 US500 SPY NDX NAS100 US100 QQQ DJI US30 DOW RUT IWM DAX GER40 NIKKEI JP225 VIX HSI FTSE UK100 STOXX50 KOSPI");
+  const COMMODITY = SET("GOLD XAU SILVER XAG COPPER HG PLATINUM XPT PALLADIUM XPD OIL WTI CL USOIL BRENT BRENTOIL UKOIL NATGAS NG GAS URANIUM COCOA COFFEE WHEAT CORN SUGAR SOYBEAN ALUMINUM NICKEL ZINC LITHIUM");
+  const FX = SET("EUR EURUSD GBP GBPUSD JPY USDJPY CHF USDCHF AUD AUDUSD CAD USDCAD CNH USDCNH TRY USDTRY DXY MXN BRL INR KRW");
+  const STOCK = SET("AAPL MSFT NVDA GOOGL GOOG AMZN META TSLA AVGO NFLX AMD INTC COIN HOOD MSTR PLTR ORCL CRM ADBE UBER BABA TSM ASML JPM V MA DIS NKE PYPL SHOP SQ CRCL SNOW ARM MU QCOM IBM BA GS WMT KO PEP MCD COST LLY UNH XOM CVX RIVN LCID GME AMC SPOT ABNB RBLX SMCI DELL SOFI NIO CSCO TXN SBUX MRNA PFE BAC C WFC T VZ CVNA AFRM RDDT DUOL APP NOW PANW CRWD NET DDOG ZS SNAP PINS ETSY EBAY TGT HD LOW F GM TM SONY BIDU JD PDD SE MELI CPNG LULU DKNG TTD SMR OKLO IONQ RGTI QUBT ACHR JOBY ASTS RKLB CRWV CIRCLE GEMI BMNR SBET");
+  G.catOf = (symbol, dex) => {
+    if (!dex) return "crypto";
+    const s = symbol.toUpperCase();
+    if (INDEX.has(s)) return "index";
+    if (COMMODITY.has(s)) return "commodity";
+    if (FX.has(s)) return "fx";
+    if (STOCK.has(s)) return "stock";
+    return "other";
+  };
+  // Largest coins by market cap, stablecoins excluded (approximate order; Hyperliquid has no market-cap data).
+  const TOP_MCAP = "BTC ETH XRP BNB SOL TRX DOGE ADA HYPE LINK XLM BCH SUI AVAX LTC HBAR TON kSHIB DOT UNI XMR NEAR APT AAVE ICP ETC kPEPE ONDO TAO ENA".split(" ");
+  const COMMODITY_ORDER = "GOLD SILVER WTI OIL CL BRENT BRENTOIL COPPER PLATINUM NATGAS PALLADIUM URANIUM".split(" ");
 
-  const OKX = "https://www.okx.com";
-  const viaServer = /^https?:/.test(location.protocol) && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
-  G.okx = async (path, ms = 5000) => {
-    for (const u of viaServer ? ["/okx" + path, OKX + path] : [OKX + path]) {
-      try {
-        const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms);
-        const r = await fetch(u, { signal: ctl.signal }); clearTimeout(t);
-        if (!r.ok) continue;
-        const j = await r.json();
-        if (j && j.code === "0") return j.data;
-      } catch {}
-    }
-    throw new Error("okx unreachable");
+  const sample = (s, p, c, v, f, cat, maxLev) => ({ s, coin: s, dex: cat === "crypto" ? "" : "demo", cat, inst: s + "-PERP", p, prev: p / (1 + c / 100), c, v, f, oi: v * 0.4, maxLev, live: false });
+  const SAMPLE = [
+    sample("BTC", 97180, 1.21, 2.41e9, 0.0012, "crypto", 40), sample("ETH", 3418.6, 2.42, 1.37e9, 0.0018, "crypto", 25),
+    sample("SOL", 182.4, 4.12, 6.12e8, -0.0004, "crypto", 20), sample("XRP", 2.1508, 0.37, 4.02e8, 0.0008, "crypto", 20),
+    sample("BNB", 718.27, 1.86, 2.9e8, 0.0005, "crypto", 10), sample("DOGE", 0.38214, -2.21, 3.31e8, -0.0015, "crypto", 10),
+    sample("HYPE", 27.41, 5.3, 3.9e8, 0.0021, "crypto", 10), sample("LINK", 15.1633, 4.55, 9.6e7, 0.0011, "crypto", 10),
+    sample("AVAX", 24.1007, -1.64, 1.48e8, 0.0026, "crypto", 10), sample("SUI", 2.7794, -4.41, 1.33e8, 0.0022, "crypto", 10),
+    sample("ADA", 0.9212, 0.84, 1.12e8, 0.0006, "crypto", 10), sample("LTC", 86.7638, -1.07, 6.1e7, 0.0009, "crypto", 10),
+    sample("NVDA", 141.24, 0.52, 9.1e7, 0.000625, "stock", 10), sample("TSLA", 394.14, 0.57, 8.2e7, -0.0009, "stock", 20),
+    sample("AAPL", 231.2, -0.3, 3.4e7, 0.000625, "stock", 10), sample("XYZ100", 27832, -0.02, 6.6e7, -0.0003, "index", 30),
+    sample("GOLD", 3614.3, -1.2, 5.2e7, 0.0013, "commodity", 25), sample("SILVER", 41.2, -0.8, 1.9e7, 0.0011, "commodity", 20),
+    sample("WTI", 68.4, 1.1, 1.1e7, 0.0007, "commodity", 20),
+  ];
+  G.COINS = SAMPLE.map((x) => ({ ...x }));
+  let byCoin = new Map(G.COINS.map((c) => [c.coin, c]));
+  G.coin = (s) => G.COINS.find((c) => c.s === s) || byCoin.get(s);
+  G.dataMode = "sample";
+  G.fmtFunding = (f) => (f > 0 ? "+" : "") + new Intl.NumberFormat(LOC, { minimumFractionDigits: 4, maximumFractionDigits: 4 }).format(f) + "%";
+
+  const HL = "https://api.hyperliquid.xyz";
+  G.hl = async (body, ms = 7000) => {
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms);
+    try {
+      const r = await fetch(HL + "/info", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: ctl.signal });
+      if (!r.ok) throw new Error("hyperliquid " + r.status);
+      return await r.json();
+    } finally { clearTimeout(t); }
   };
-  const loadTickers = async () => {
-    const data = await G.okx("/api/v5/market/tickers?instType=SPOT");
-    const map = new Map(data.map((t) => [t.instId, t]));
-    let n = 0;
-    G.COINS.forEach((c) => {
-      const t = map.get(c.s + "-USDT"); if (!t) return;
-      const last = +t.last, open = +t.open24h;
-      if (!(last > 0)) return;
-      c.p = last; c.c = open > 0 ? (last / open - 1) * 100 : 0; c.v = +t.volCcy24h || c.v; c.live = true; n++;
+  const emit = (name) => document.dispatchEvent(new CustomEvent(name));
+  let dexes = [""];
+  const marketsOf = async (dex) => {
+    const [meta, ctxs] = await G.hl({ type: "metaAndAssetCtxs", dex });
+    const out = [];
+    meta.universe.forEach((a, i) => {
+      const x = ctxs[i]; if (!x || a.isDelisted) return;
+      const coin = dex && !a.name.includes(":") ? `${dex}:${a.name}` : a.name, s = coin.includes(":") ? coin.split(":")[1] : coin;
+      const p = +x.markPx, prev = +x.prevDayPx, v = +x.dayNtlVlm;
+      if (!(p > 0) || !(v > 0)) return;
+      out.push({ s, coin, dex, cat: G.catOf(s, dex), inst: s + "-PERP", p, prev, c: prev > 0 ? (p / prev - 1) * 100 : 0, v, f: +x.funding * 100, oi: +x.openInterest * p, maxLev: a.maxLeverage, szDec: a.szDecimals, live: true });
     });
-    if (!n) throw new Error("no tickers");
-    G.dataMode = "live"; G.updatedAt = new Date();
+    return out;
   };
-  const loadFunding = () => Promise.allSettled(G.COINS.map(async (c) => {
-    const d = await G.okx(`/api/v5/public/funding-rate?instId=${c.s}-USDT-SWAP`);
-    if (d[0] && d[0].fundingRate !== "") { c.f = +d[0].fundingRate * 100; c.fLive = true; }
-  }));
-  // OKX rubik endpoints allow ~5 requests / 2 s, so long/short ratios are fetched one by one in the background.
-  const loadLS = async () => {
-    for (const c of G.COINS) {
-      try {
-        const d = await G.okx(`/api/v5/rubik/stat/contracts/long-short-account-ratio?ccy=${c.s}&period=1H`);
-        const ratio = d && d[0] ? +d[0][1] : NaN;
-        if (ratio > 0) { c.l = Math.round((ratio / (1 + ratio)) * 100); c.lsLive = true; document.dispatchEvent(new CustomEvent("glance:data")); }
-      } catch {}
-      await new Promise((r) => setTimeout(r, 450));
-    }
+  // One market per label: the main DEX wins for crypto names, otherwise the most traded venue.
+  const merge = (lists) => {
+    const best = new Map();
+    lists.flat().forEach((m) => { const o = best.get(m.s); if (!o || (o.dex && !m.dex) || (!!o.dex === !!m.dex && m.v > o.v)) best.set(m.s, m); });
+    return [...best.values()].sort((a, b) => b.v - a.v);
   };
+  let lists = {};
+  const apply = () => { G.COINS = merge(Object.values(lists)); byCoin = new Map(G.COINS.map((c) => [c.coin, c])); G.updatedAt = new Date(); };
+  const loadDex = async (dex) => { lists[dex] = await marketsOf(dex); };
+  const loadAll = async () => {
+    try { const d = await G.hl({ type: "perpDexs" }); dexes = d.map((x) => (x ? x.name : "")); } catch { dexes = [""]; }
+    await loadDex(""); // the main DEX must work, HIP-3 DEXes are best effort
+    await Promise.allSettled(dexes.filter(Boolean).map(loadDex));
+    G.dataMode = "live"; apply();
+  };
+
+  // Live prices: WebSocket allMids for every DEX, REST polling if the socket is unavailable.
+  const setMid = (coin, px) => { const m = byCoin.get(coin); if (!m || !(px > 0)) return; m.p = px; if (m.prev > 0) m.c = (px / m.prev - 1) * 100; };
+  const onMids = (mids, dex) => { for (const k in mids) setMid(dex && !k.includes(":") ? `${dex}:${k}` : k, +mids[k]); };
+  let lastWs = 0, pollTimer = null;
+  const poll = async () => { try { onMids(await G.hl({ type: "allMids" }, 4000), ""); } catch {} };
+  const startPolling = () => { if (!pollTimer) pollTimer = setInterval(() => { if (Date.now() - lastWs > 6000) poll(); }, 3000); };
+  const openSocket = () => {
+    let ws; try { ws = new WebSocket("wss://api.hyperliquid.xyz/ws"); } catch { return startPolling(); }
+    ws.onopen = () => dexes.forEach((dex) => ws.send(JSON.stringify({ method: "subscribe", subscription: dex ? { type: "allMids", dex } : { type: "allMids" } })));
+    ws.onmessage = (e) => { try { const m = JSON.parse(e.data); if (m.channel === "allMids" && m.data && m.data.mids) { lastWs = Date.now(); onMids(m.data.mids, m.data.dex || ""); } } catch {} };
+    ws.onclose = () => setTimeout(openSocket, 5000);
+    startPolling();
+  };
+
   G.ready = (async () => {
-    try { await loadTickers(); } catch { G.dataMode = "sample"; }
+    try { await loadAll(); } catch { G.dataMode = "sample"; }
     if (G.dataMode === "live") {
-      await Promise.race([loadFunding(), new Promise((r) => setTimeout(r, 2500))]);
-      loadLS();
-      setInterval(async () => { try { await loadTickers(); paintTicker(); document.dispatchEvent(new CustomEvent("glance:data")); } catch {} }, 20000);
+      openSocket();
+      setInterval(() => loadDex("").then(apply).catch(() => {}), 15000); // funding, OI, volume, 24h reference price
+      setInterval(() => Promise.allSettled(dexes.filter(Boolean).map(loadDex)).then(apply), 30000);
+      setInterval(() => emit("glance:tick"), 1000); // repaint prices once a second at most
+      setInterval(() => emit("glance:data"), 15000);
     }
     paintTicker(); paintDataBadge();
   })();
@@ -103,7 +152,6 @@
   // ---------- Candles ----------
   const seeded = (seed) => () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
   const TF = { "15m": 900, "1h": 3600, "4h": 14400, "1d": 86400 };
-  const BAR = { "15m": "15m", "1h": "1H", "4h": "4H", "1d": "1Dutc" };
   const tzShift = -new Date().getTimezoneOffset() * 60; // chart shows local time
   G.TF_LABEL = { "15m": T("15dk", "15m"), "1h": T("1s", "1h"), "4h": T("4s", "4h"), "1d": T("1g", "1D") };
   G.sampleCandles = (sym, tf = "4h", n = 160, drift = 0.0012) => {
@@ -116,18 +164,20 @@
       raw.push({ o, c, h: Math.max(o, c) * (1 + r() * vol * 0.6), l: Math.min(o, c) * (1 - r() * vol * 0.6), v: 40 + r() * 100 });
       p = c;
     }
-    const k = G.coin(sym).p / raw.at(-1).c;
-    return raw.map((x, i) => ({ time: now - (n - 1 - i) * step + tzShift, open: x.o * k, high: x.h * k, low: x.l * k, close: x.c * k, value: x.v }));
+    const k = (G.coin(sym) || { p: 100 }).p / raw.at(-1).c;
+    const out = raw.map((x, i) => ({ time: now - (n - 1 - i) * step + tzShift, open: x.o * k, high: x.h * k, low: x.l * k, close: x.c * k, value: x.v }));
+    out.sample = true; // lets the assistant say when its numbers come from sample candles
+    return out;
   };
   const cache = {};
   G.getCandles = async (sym, tf) => {
-    const key = sym + tf;
+    const key = sym + tf, m = G.coin(sym);
     if (cache[key] && Date.now() - cache[key].at < 60000) return cache[key].data;
-    if (G.dataMode === "live") {
+    if (G.dataMode === "live" && m && m.live) {
       try {
-        const d = await G.okx(`/api/v5/market/candles?instId=${sym}-USDT&bar=${BAR[tf]}&limit=200`);
-        const data = d.slice().reverse().map((k) => ({ time: Math.floor(+k[0] / 1000) + tzShift, open: +k[1], high: +k[2], low: +k[3], close: +k[4], value: +k[7] || +k[6] || +k[5] }));
-        if (data.length > 10) { cache[key] = { at: Date.now(), data }; return data; }
+        const now = Date.now(), d = await G.hl({ type: "candleSnapshot", req: { coin: m.coin, interval: tf, startTime: now - 200 * TF[tf] * 1000, endTime: now } });
+        const data = d.map((k) => ({ time: Math.floor(k.t / 1000) + tzShift, open: +k.o, high: +k.h, low: +k.l, close: +k.c, value: +k.v * +k.c }));
+        if (data.length > 10) { cache[key] = { at: now, data }; return data; }
       } catch {}
     }
     return G.sampleCandles(sym, tf);
@@ -139,7 +189,7 @@
   G.chart = (box, sym, tf, levels = []) => {
     box.innerHTML = "";
     const LC = window.LightweightCharts;
-    const dec = G.dec(G.coin(sym).p);
+    const dec = G.dec((G.coin(sym) || { p: 1 }).p);
     const chart = LC.createChart(box, {
       autoSize: true,
       layout: { background: { type: "solid", color: "transparent" }, textColor: css("--muted"), fontFamily: "system-ui, sans-serif" },
@@ -160,9 +210,13 @@
       if (ref.removed) return data;
       main.setData(data); vol.setData(data.map((d) => ({ time: d.time, value: d.value, color: d.close >= d.open ? "rgba(47,191,113,.35)" : "rgba(240,106,102,.35)" })));
       chart.timeScale().fitContent();
+      // The last candle follows the live price between candle refreshes.
+      const last = { ...data.at(-1) };
+      ref.onTick = () => { const m = G.coin(sym); if (ref.removed || !m || !m.live || data.sample) return; last.close = m.p; last.high = Math.max(last.high, m.p); last.low = Math.min(last.low, m.p); main.update(last); };
+      document.addEventListener("glance:tick", ref.onTick);
       return data;
     });
-    ref.remove = () => { ref.removed = true; chart.remove(); };
+    ref.remove = () => { ref.removed = true; if (ref.onTick) document.removeEventListener("glance:tick", ref.onTick); chart.remove(); };
     return ref;
   };
 
@@ -190,7 +244,8 @@
   };
   G.heatNote = () => T("Tahmini · gerçek fiyat etrafında modellenmiştir", "Estimated · modelled around the live price");
 
-  G.lsBar = (c) => `<span class="lsrow${c.lsLive || G.dataMode !== "live" ? "" : " est"}" title="${c.lsLive ? "OKX" : T("tahmini", "estimate")}"><span class="lsb"><i style="width:${c.l}%"></i><i style="width:${100 - c.l}%"></i></span><span class="mono">${c.l}/${100 - c.l}</span></span>`;
+  // Open interest share bar (Hyperliquid has no long/short account ratio).
+  G.oiBar = (c, max) => `<span class="lsrow"><span class="lsb oi"><i style="width:${Math.max(2, Math.round((c.oi / max) * 100))}%"></i></span><span class="mono">${G.fmt.big(c.oi)}</span></span>`;
 
   // ---------- Header, mode switch, theme, language, ticker ----------
   const ICON = {
@@ -207,7 +262,7 @@
   const t0 = store.get("glance-theme");
   document.body.dataset.theme = t0 === "light" || t0 === "dark" ? t0 : mq && mq.matches ? "light" : "dark";
 
-  const LINKS = [["asistan.html", T("Asistan", "Assistant"), "asistan"], ["algo.html", T("Algo trade", "Algo trading"), "algo"], ["piyasa.html", T("Piyasa verisi", "Market data"), "piyasa"], ["kayit.html", T("Karar kaydı", "Decision log"), "kayit"]];
+  const LINKS = [["asistan.html", T("Asistan", "Assistant"), "asistan"], ["algo.html", T("Algo trade", "Algo trading"), "algo"], ["piyasa.html", T("Piyasalar", "Markets"), "piyasa"], ["kayit.html", T("Karar kaydı", "Decision log"), "kayit"]];
   const links = LINKS.map(([h, t, p]) => `<li><a href="${h}"${p === page ? ' aria-current="page"' : ""}>${t}</a></li>`).join("");
   const isAlgo = mode === "pro";
   const header = document.createElement("header");
@@ -226,22 +281,42 @@
       </div>
     </nav>
     <div class="mobile-menu" id="mobile-menu"><ul>${links}</ul></div>
-    <div class="ticker-strip" aria-hidden="true"><div class="ticker-track" id="ticker-track"></div></div>`;
+    <div class="ticker-strip" aria-label="${T("Canlı fiyatlar", "Live prices")}"><div class="ticker-track" id="ticker-track"></div></div>`;
   document.body.prepend(header);
+  // Ticker: top crypto by market cap (busiest 20 of the top 30), the 10 busiest stocks, then the main commodities.
+  G.tickerList = () => {
+    const live = G.COINS, find = (s) => live.find((c) => c.s === s);
+    const crypto = TOP_MCAP.map(find).filter(Boolean).slice(0, 30);
+    const busy = new Set([...crypto].sort((a, b) => b.v - a.v).slice(0, 20));
+    const stocks = live.filter((c) => c.cat === "stock").sort((a, b) => b.v - a.v).slice(0, 10);
+    const comm = COMMODITY_ORDER.map((s) => live.find((c) => c.s === s && c.cat === "commodity")).filter(Boolean);
+    const idx = live.filter((c) => c.cat === "index").sort((a, b) => b.v - a.v).slice(0, 2);
+    return [...crypto.filter((c) => busy.has(c)), ...stocks, ...idx, ...comm];
+  };
+  let tickerKeys = "";
+  const tickItem = (c) => `<span class="tk" data-s="${c.s}"><i class="tk-cat tk-${c.cat}"></i>${c.s}<b>${G.fmt.price(c.p)}</b><em class="${G.cls(c.c)}">${G.fmt.pct(c.c)}</em></span>`;
   function paintTicker() {
-    const items = G.COINS.map((c) => `<span>${c.s}<b>${G.fmt.price(c.p)}</b><em class="${G.cls(c.c)}">${G.fmt.pct(c.c)}</em></span>`).join("");
-    header.querySelector("#ticker-track").innerHTML = items + items;
+    const list = G.tickerList(), keys = list.map((c) => c.s).join();
+    const track = header.querySelector("#ticker-track");
+    if (keys !== tickerKeys) { tickerKeys = keys; const html = list.map(tickItem).join(""); track.innerHTML = html + html; return; }
+    // Same markets: update numbers in place so the scrolling never jumps.
+    list.forEach((c) => track.querySelectorAll(`[data-s="${c.s}"]`).forEach((el) => {
+      const b = el.querySelector("b"), em = el.querySelector("em"), txt = G.fmt.price(c.p);
+      if (b.textContent !== txt) { el.classList.remove("flash-up", "flash-down"); void el.offsetWidth; el.classList.add(c.p >= (el._p || c.p) ? "flash-up" : "flash-down"); b.textContent = txt; }
+      el._p = c.p; em.textContent = G.fmt.pct(c.c); em.className = G.cls(c.c);
+    }));
   }
+  document.addEventListener("glance:tick", paintTicker);
   function paintDataBadge() {
     const b = header.querySelector("#data-badge"), f = document.querySelector("#foot-data");
     if (G.dataMode === "live") {
-      b.className = "badge badge-ok data-badge"; b.innerHTML = `<span class="dot"></span>${T("Canlı · OKX", "Live · OKX")}`;
-      b.title = T("Fiyat, mum, funding ve long/short OKX public API'den geliyor. Isı haritası tahminidir.", "Prices, candles, funding and long/short come from the OKX public API. The heatmap is an estimate.");
+      b.className = "badge badge-ok data-badge"; b.innerHTML = `<span class="dot pulse"></span>${T("Canlı · Hyperliquid", "Live · Hyperliquid")}`;
+      b.title = T("Fiyat, mum, funding ve open interest Hyperliquid'den canlı geliyor. Isı haritası tahminidir.", "Prices, candles, funding and open interest stream live from Hyperliquid. The heatmap is an estimate.");
     } else {
       b.className = "badge badge-warn data-badge"; b.textContent = T("Örnek veri", "Sample data");
-      b.title = T("OKX'e ulaşılamadı, örnek veri gösteriliyor.", "OKX could not be reached, showing sample data.");
+      b.title = T("Hyperliquid'e ulaşılamadı, örnek veri gösteriliyor.", "Hyperliquid could not be reached, showing sample data.");
     }
-    if (f) f.textContent = G.dataMode === "live" ? T("Piyasa verisi: OKX public API (canlı)", "Market data: OKX public API (live)") : T("Piyasa verisi: örnek veri", "Market data: sample data");
+    if (f) f.textContent = G.dataMode === "live" ? T("Piyasa verisi: Hyperliquid (canlı)", "Market data: Hyperliquid (live)") : T("Piyasa verisi: örnek veri", "Market data: sample data");
   }
 
   const reduced = () => window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -274,29 +349,47 @@
     setTimeout(() => t.remove(), 4200);
   };
 
-  // ---------- Plan picker (no typing, selections only) ----------
+
+  // ---------- Market cards and category tiles (markets page and home) ----------
+  const ic = (c) => G.esc(c.s.replace(/^k(?=[A-Z])/, "").slice(0, 2));
+  G.marketCard = (c, selected) => `<button type="button" class="mk ic-${c.cat}" data-s="${G.esc(c.s)}" aria-pressed="${!!selected}">
+      <span class="mk-top"><span class="mk-ic">${ic(c)}</span><span class="mk-name"><b>${G.esc(c.s)}</b><small>${G.catName(c.cat)}${c.dex ? " · " + G.esc(c.dex) : ""}</small></span><span class="mk-lev">${c.maxLev || "—"}x</span></span>
+      <span class="mk-px">${G.fmt.price(c.p)}</span>
+      <span class="mk-row"><span class="chg ${G.cls(c.c)}">${G.fmt.pct(c.c)}</span><span>Vol <b>${G.fmt.big(c.v)}</b></span></span>
+      <span class="mk-row"><span>Funding <b class="${G.cls(-c.f)}">${G.fmtFunding(c.f)}</b></span><span>OI <b>${G.fmt.big(c.oi)}</b></span></span></button>`;
+  // Repaint prices inside already-drawn cards without rebuilding them.
+  G.refreshCards = (root) => root.querySelectorAll(".mk[data-s]").forEach((el) => {
+    const c = G.coin(el.dataset.s); if (!c) return;
+    const px = el.querySelector(".mk-px"), txt = G.fmt.price(c.p);
+    if (px.textContent !== txt) { px.classList.remove("flash-up", "flash-down"); void px.offsetWidth; px.classList.add(c.p >= (el._p || c.p) ? "flash-up" : "flash-down"); px.textContent = txt; }
+    el._p = c.p;
+    const chg = el.querySelector(".chg"); chg.textContent = G.fmt.pct(c.c); chg.className = "chg " + G.cls(c.c);
+  });
+  G.catTiles = (sel) => {
+    const all = G.COINS, mover = (list) => [...list].sort((a, b) => Math.abs(b.c) - Math.abs(a.c))[0];
+    const tile = (id, name, glyph, list) => { const m = mover(list); return `<button type="button" class="cat-tile ct-${id}" data-cat="${id}" aria-pressed="${sel === id}"><span class="glyph">${glyph}</span><span><b>${name}</b><small>${list.length} ${T("piyasa", list.length === 1 ? "market" : "markets")}</small></span>${m ? `<span class="mover">${G.esc(m.s)} ${G.fmt.pct(m.c, 1)}</span>` : ""}</button>`; };
+    return tile("all", T("Tümü", "All"), "∑", all) + G.CATS.map((k) => { const list = all.filter((c) => c.cat === k.id); return list.length ? tile(k.id, G.catName(k.id), k.icon, list) : ""; }).join("");
+  };
+
+  // ---------- Plan picker (pairs, horizon and the user's own risk settings; needs risk.js) ----------
   G.HZ_TF = { scalp: "15m", swing: "1h", pozisyon: "4h" };
   G.HZ_NAME = { scalp: T("Kısa vade", "Short-term"), swing: "Swing", pozisyon: T("Uzun vade", "Long-term") };
   G.planPicker = (box, opts = {}) => {
-    const st = Object.assign({ pairs: ["BTC", "ETH"], horizon: "swing", rr: 2, risk: 1, maxPos: 2 }, opts.value || {});
+    const st = Object.assign({ pairs: ["BTC", "ETH"], horizon: "swing" }, opts.value || {}, G.riskFor("user"));
+    let pcat = "crypto";
     const HZ = [["scalp", T("15dk – 1s · saatler", "15m – 1h · hours")], ["swing", T("1s – 4s · günler", "1h – 4h · days")], ["pozisyon", T("4s – 1g · haftalar", "4h – 1D · weeks")]];
     const draw = () => {
       box.innerHTML = `
       <div class="pick-group"><div class="pick-h">${T("Pariteler", "Pairs")} <span class="faint">${st.pairs.length} ${T("seçili", "selected")}</span></div>
-        <div class="pick-pairs">${G.COINS.slice(0, opts.pairLimit || 12).map((c) => `<button type="button" class="chip pick" data-pair="${c.s}" aria-pressed="${st.pairs.includes(c.s)}">${c.s}<em class="${G.cls(c.c)}">${G.fmt.pct(c.c, 1)}</em></button>`).join("")}</div></div>
+        <div class="cat-tabs mini">${G.CATS.filter((k) => G.COINS.some((c) => c.cat === k.id)).map((k) => `<button type="button" data-pcat="${k.id}" aria-pressed="${pcat === k.id}"><span>${k.icon}</span>${G.catName(k.id)}</button>`).join("")}</div>
+        <div class="pick-pairs">${G.COINS.filter((c) => c.cat === pcat).slice(0, opts.pairLimit || 12).map((c) => `<button type="button" class="chip pick" data-pair="${c.s}" aria-pressed="${st.pairs.includes(c.s)}">${c.s}<em class="${G.cls(c.c)}">${G.fmt.pct(c.c, 1)}</em></button>`).join("")}</div></div>
       <div class="pick-group"><div class="pick-h">${T("İşlem vadesi", "Horizon")}</div>
         <div class="pick-cards">${HZ.map(([k, d]) => `<button type="button" class="pick-card" data-hz="${k}" aria-pressed="${st.horizon === k}"><b>${G.HZ_NAME[k]}</b><span>${d}</span></button>`).join("")}</div></div>
-      <div class="pick-row">
-        <div class="pick-group"><div class="pick-h">${T("En az R:R", "Min R:R")}</div><div class="segment">${[1.5, 2, 3, 4].map((v) => `<button type="button" data-rr="${v}" aria-pressed="${st.rr === v}">${G.fmt.rr(v)}${v === 4 ? "+" : ""}</button>`).join("")}</div></div>
-        <div class="pick-group"><div class="pick-h">${T("İşlem başına risk", "Risk per trade")}</div><div class="segment">${[0.5, 1, 2].map((v) => `<button type="button" data-risk="${v}" aria-pressed="${st.risk === v}">${G.fmt.pr(v)}</button>`).join("")}</div></div>
-        <div class="pick-group"><div class="pick-h">${T("Aynı anda en fazla", "Max open")}</div><div class="stepper"><button type="button" data-step="-1" aria-label="-">−</button><b>${st.maxPos}</b><button type="button" data-step="1" aria-label="+">+</button></div></div>
-      </div>
-      <p class="faint pick-note">${T(`Bakiye 10.000 USDT · her işlemde en fazla ${G.fmt.usd(100 * st.risk, 0)} USDT risk · stop zorunlu`, `Balance 10,000 USDT · max ${G.fmt.usd(100 * st.risk, 0)} USDT risk per trade · stop required`)}</p>`;
+      <div class="pick-group"><div class="pick-h">${T("Risk ayarların", "Your risk settings")}</div><div data-risk-box></div></div>`;
+      G.riskEditor(box.querySelector("[data-risk-box]"), "user", (k, v) => { st[k] = v; opts.onChange && opts.onChange(st); });
       box.querySelectorAll("[data-pair]").forEach((b) => (b.onclick = () => { const s = b.dataset.pair; st.pairs = st.pairs.includes(s) ? st.pairs.filter((x) => x !== s) : st.pairs.concat(s); if (!st.pairs.length) st.pairs = [s]; draw(); }));
       box.querySelectorAll("[data-hz]").forEach((b) => (b.onclick = () => { st.horizon = b.dataset.hz; draw(); }));
-      box.querySelectorAll("[data-rr]").forEach((b) => (b.onclick = () => { st.rr = +b.dataset.rr; draw(); }));
-      box.querySelectorAll("[data-risk]").forEach((b) => (b.onclick = () => { st.risk = +b.dataset.risk; draw(); }));
-      box.querySelectorAll("[data-step]").forEach((b) => (b.onclick = () => { st.maxPos = Math.min(6, Math.max(1, st.maxPos + +b.dataset.step)); draw(); }));
+      box.querySelectorAll("[data-pcat]").forEach((b) => (b.onclick = () => { pcat = b.dataset.pcat; draw(); }));
       opts.onChange && opts.onChange(st);
     };
     draw();

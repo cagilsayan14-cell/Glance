@@ -5,17 +5,24 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title data-tr="Algo trade · GLANCE">Algo trading · GLANCE</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&display=swap">
   <link rel="stylesheet" href="css/app.css">
   <link rel="stylesheet" href="css/glance.css">
+  <link rel="stylesheet" href="css/hl.css">
 </head>
 <body data-page="algo">
 <main id="main" tabindex="-1">
   <div id="setup">
     <div class="page-head">
-      <div><h1 data-tr="Algo trade">Algo trading</h1><p class="muted" data-tr="Bir risk profili seç ya da kendi planını kur. Başlat'a bastığında sistem kurallara göre işlem açar.">Pick a risk profile or build your own plan. Press Start and the system trades by the rules.</p></div>
+      <div><h1 data-tr="Algo trade">Algo trading</h1><p class="muted" data-tr="Bir profil seçip risk ayarlarını kendine göre değiştir ya da kendi planını kur. Başlat'a bastığında sistem kurallara göre işlem açar.">Pick a profile and adjust its risk settings to suit you, or build your own plan. Press Start and the system trades by the rules.</p></div>
       <span class="badge badge-ok" data-tr="Tam otomatik">Fully automatic</span>
     </div>
     <div class="prof-grid" id="profiles"></div>
+    <section class="card" id="prof-risk" hidden style="margin-top:14px">
+      <div class="card-head"><h2><span data-tr="Risk ayarların">Your risk settings</span> · <span id="prof-risk-name"></span></h2><span class="faint" data-tr="başlangıç değerleri, kendine göre değiştir">starting values, adjust them to suit you</span></div>
+      <div id="risk-box"></div>
+    </section>
     <section class="card" id="manual" hidden style="margin-top:14px">
       <div class="card-head"><h2 data-tr="Manuel plan">Manual plan</h2><span class="faint" data-tr="pariteleri ve kuralları sen seç">you pick the pairs and rules</span></div>
       <div class="picker" id="picker"></div>
@@ -54,7 +61,7 @@
       </div>
       <div class="term-side">
         <section class="card term-rtabs">
-          <div class="tabs" role="tablist" id="rtabs"><button role="tab" aria-selected="true" data-t="risk">Risk</button><button role="tab" aria-selected="false" data-t="liq" data-tr="Likidasyon">Liquidations</button><button role="tab" aria-selected="false" data-t="ls">L/S</button></div>
+          <div class="tabs" role="tablist" id="rtabs"><button role="tab" aria-selected="true" data-t="risk">Risk</button><button role="tab" aria-selected="false" data-t="liq" data-tr="Likidasyon">Liquidations</button><button role="tab" aria-selected="false" data-t="ls">OI</button></div>
           <div class="rt-box" id="rbox"></div>
         </section>
       </div>
@@ -63,6 +70,7 @@
 </main>
 <script src="vendor/lightweight-charts.standalone.production.js"></script>
 <script src="js/common.js"></script>
+<script src="js/risk.js"></script>
 <script src="js/log.js"></script>
 <script src="js/algo.js"></script>
 </body>

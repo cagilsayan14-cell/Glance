@@ -6,8 +6,11 @@
   <title data-tr="GLANCE · Yapay zekâ destekli trade ajanı">GLANCE · AI-assisted trading agent</title>
   <meta name="description" content="GLANCE: an assistant that plans trades from market data, and algo trading driven by a risk profile. The model suggests, the code decides.">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&display=swap">
   <link rel="stylesheet" href="css/app.css">
   <link rel="stylesheet" href="css/glance.css">
+  <link rel="stylesheet" href="css/hl.css">
 </head>
 <body data-page="home">
 <main id="main" tabindex="-1">
@@ -22,7 +25,7 @@
           <h2 data-tr="Asistan">Assistant</h2>
           <p data-tr="Yarı otomatik. Ajan veriye bakıp plan önerir, emir senin onayınla gider.">Semi-automatic. The agent reads the market and proposes a plan; orders go out only after you approve.</p>
           <ul>
-            <li data-tr="Long/short, likidasyon, funding okur">Reads long/short, liquidations, funding</li>
+            <li data-tr="Kripto, hisse ve emtiada fiyat, funding ve open interest okur">Reads price, funding and open interest across crypto, stocks and commodities</li>
             <li data-tr="Giriş, stop, hedef ve büyüklük hesaplar">Computes entry, stop, target and size</li>
             <li data-tr="Onayla, düzenle ya da iptal et">Approve, adjust or cancel</li>
           </ul>
@@ -47,13 +50,36 @@
         <span data-tr="🧪 Varsayılan paper trade">🧪 Paper trading by default</span>
       </div>
       <nav class="hero-links" aria-label="More">
-        <a href="piyasa.html" data-tr="Piyasa verisi">Market data</a>
+        <a href="piyasa.html" data-tr="Piyasalar">Markets</a>
         <a href="kayit.html" data-tr="Karar kaydı">Decision log</a>
         <a href="docs/GLANCE_Analysis_Report_v1.1.pdf">Analysis Report (PDF)</a>
       </nav>
     </div>
   </section>
+  <section class="home-markets" aria-labelledby="mk-title">
+    <div class="sec-head"><h2 id="mk-title" data-tr="Piyasalar">Markets</h2><a href="piyasa.html" data-tr="Hepsini gör →">See all →</a></div>
+    <div class="cat-tiles" id="home-cats"></div>
+    <div class="sec-head"><h2 data-tr="Şu an hareketli">Moving now</h2><span class="faint" id="home-src"></span></div>
+    <div class="trend-row" id="home-trend"></div>
+  </section>
 </main>
 <script src="js/common.js"></script>
+<script>
+(function () {
+  const { T } = G, $ = (s) => document.querySelector(s);
+  const draw = () => {
+    $("#home-cats").innerHTML = G.catTiles("");
+    $("#home-cats").querySelectorAll("[data-cat]").forEach((b) => (b.onclick = () => (location.href = "piyasa.html" + (b.dataset.cat === "all" ? "" : "#" + b.dataset.cat))));
+    // Biggest 24h moves among the 60 busiest markets, so thin markets do not dominate.
+    const busy = G.COINS.slice(0, 60), trend = [...busy].sort((a, b) => Math.abs(b.c) - Math.abs(a.c)).slice(0, 10);
+    $("#home-trend").innerHTML = trend.map((c) => G.marketCard(c)).join("");
+    $("#home-trend").querySelectorAll("[data-s]").forEach((b) => (b.onclick = () => (location.href = "asistan.html?sym=" + encodeURIComponent(b.dataset.s))));
+    $("#home-src").textContent = G.dataMode === "live" ? T("Hyperliquid · canlı", "Hyperliquid · live") : T("örnek veri", "sample data");
+  };
+  document.addEventListener("glance:tick", () => G.refreshCards($("#home-trend")));
+  document.addEventListener("glance:data", draw);
+  G.ready.then(draw);
+})();
+</script>
 </body>
 </html>

@@ -5,8 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title data-tr="Asistan · GLANCE">Assistant · GLANCE</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&display=swap">
   <link rel="stylesheet" href="css/app.css">
   <link rel="stylesheet" href="css/glance.css">
+  <link rel="stylesheet" href="css/hl.css">
 </head>
 <body data-page="asistan">
 <main id="main" tabindex="-1">
@@ -17,7 +20,7 @@
   <div class="asst-grid">
     <div class="grid">
       <section class="card">
-        <div class="card-head"><h2 data-tr="Planın">Your plan</h2><span class="faint" data-tr="yazı yok, sadece seç">no typing, just pick</span></div>
+        <div class="card-head"><h2 data-tr="Planın">Your plan</h2><span class="faint" data-tr="riskini kendin belirle">set your own risk</span></div>
         <div class="picker" id="picker"></div>
       </section>
       <section class="card">
@@ -30,7 +33,7 @@
     <div class="grid">
       <section class="card">
         <div class="chart-top">
-          <h2><span id="c-sym">ETH/USDT</span> <small class="mono" id="c-px"></small></h2>
+          <h2><span id="c-sym">ETH/USDC</span> <small class="mono" id="c-px"></small></h2>
           <div class="tf" id="tf"></div>
         </div>
         <div class="chart-wrap" id="chart"></div>
@@ -44,7 +47,7 @@
     <div class="grid">
       <section class="card">
         <div class="tabs" role="tablist" id="rtabs">
-          <button role="tab" aria-selected="true" data-t="ls">Long/Short</button>
+          <button role="tab" aria-selected="true" data-t="oi" title="Open interest">OI</button>
           <button role="tab" aria-selected="false" data-t="liq" data-tr="Likidasyon">Liquidations</button>
           <button role="tab" aria-selected="false" data-t="fund">Funding</button>
         </div>
@@ -52,13 +55,14 @@
       </section>
       <section class="card">
         <div class="card-head"><h2 data-tr="Risk kapısı">Risk gate</h2></div>
-        <p class="muted" style="margin:0;font-size:.88rem" data-tr="Ajanın önerisi emre dönüşmeden önce kod şunları kontrol eder: stop var mı, R:R planın altında mı, risk sınırı aşılıyor mu, açık pozisyon sayısı dolu mu. Biri bile tutmazsa emir gitmez.">Before a proposal becomes an order, code checks: is there a stop, is R:R below your plan, is the risk limit exceeded, are open positions full. If any check fails, no order is sent.</p>
+        <p class="muted" style="margin:0;font-size:.88rem" data-tr="Ajanın önerisi emre dönüşmeden önce kod şunları kontrol eder: stop var mı, R:R planın altında mı, işlem başına ve toplam risk sınırların aşılıyor mu, açık pozisyon sayısı dolu mu. Sınırları sen belirlersin; kontrol, onay anında güncel ayarlarınla yeniden yapılır. Biri bile tutmazsa emir gitmez.">Before a proposal becomes an order, code checks: is there a stop, is R:R below your plan, are your per-trade and total risk limits exceeded, are open positions full. You set the limits, and they are checked again with your current settings when you approve. If any check fails, no order is sent.</p>
       </section>
     </div>
   </div>
 </main>
 <script src="vendor/lightweight-charts.standalone.production.js"></script>
 <script src="js/common.js"></script>
+<script src="js/risk.js"></script>
 <script src="js/log.js"></script>
 <script src="js/asistan.js"></script>
 </body>

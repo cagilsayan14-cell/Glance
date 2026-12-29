@@ -5,12 +5,19 @@
   "scripts": {
     "test": "pnpm -r test",
     "typecheck": "pnpm -r typecheck",
-    "hl:smoke": "pnpm --filter @glance/hyperliquid smoke"
+    "hl:smoke": "pnpm --filter @glance/hyperliquid smoke",
+    "api:db": "pnpm --filter @glance/api db",
+    "api:dev": "pnpm --filter @glance/api dev",
+    "api:build": "pnpm --filter @glance/api build",
+    "api:smoke": "pnpm --filter @glance/api smoke"
   },
   "devDependencies": {
     "@types/node": "^22.20.8",
     "tsx": "^4.19.2",
     "typescript": "^5.6.3",
     "vitest": "^2.1.8"
+  },
+  "engines": {
+    "node": ">=22"
   }
 }

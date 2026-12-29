@@ -28,10 +28,10 @@ TypeScript everywhere, pnpm workspaces.
 - [ ] Testnet setup: fund a test address so the faucet works
 
 **Infrastructure**
-- [ ] `apps/api`: NestJS app inside this workspace, `GET /health`
-- [ ] `docker-compose.yml`: api + postgres, one command to start
-- [ ] Market endpoints backed by `@glance/hyperliquid` (see "Backend integration" below)
-- [ ] GitHub Actions: `pnpm install`, `pnpm typecheck`, `pnpm test` on every PR
+- [x] `apps/api`: NestJS app inside this workspace, `GET /health`
+- [x] `docker-compose.yml`: api + postgres, one command to start
+- [x] Market endpoints backed by `@glance/hyperliquid` (see "Backend integration" below)
+- [x] GitHub Actions: `pnpm install`, `pnpm typecheck`, `pnpm test` on every PR
 
 **Interface**
 - [ ] `apps/web`: React + Vite app inside this workspace

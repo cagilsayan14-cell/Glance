@@ -1,0 +1,25 @@
+# Local stack: docker compose up --build → API on http://localhost:3001
+# The web app joins here when apps/web exists.
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: glance
+      POSTGRES_PASSWORD: glance # local only; the port is not published
+      POSTGRES_DB: glance
+    volumes: [db:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U glance"]
+      interval: 3s
+      retries: 20
+  api:
+    build: { context: ., dockerfile: apps/api/Dockerfile }
+    environment:
+      DATABASE_URL: postgres://glance:glance@db:5432/glance
+      WEB_ORIGINS: ${WEB_ORIGINS:-http://localhost:5173}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    ports: ["3001:3001"]
+    depends_on: { db: { condition: service_healthy } }
+    restart: unless-stopped
+volumes:
+  db:

@@ -97,3 +97,5 @@ export interface MarketDataProvider {
   getAllMarkets(): Promise<Market[]>;
   getCandles(coin: string, interval: CandleInterval, startTime: TimestampMs, endTime?: TimestampMs): Promise<Candle[]>;
 }
+
+export * from "./trading.js";

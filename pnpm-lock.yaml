@@ -21,6 +21,15 @@ importers:
         specifier: ^2.1.8
         version: 2.1.9(@types/node@22.20.8)
 
+  packages/core:
+    dependencies:
+      '@glance/shared':
+        specifier: workspace:*
+        version: link:../shared
+      decimal.js:
+        specifier: ^10.4.3
+        version: 10.6.0
+
   packages/hyperliquid:
     dependencies:
       '@glance/shared':
@@ -29,6 +38,12 @@ importers:
       decimal.js:
         specifier: ^10.4.3
         version: 10.6.0
+
+  packages/ledger:
+    dependencies:
+      '@glance/shared':
+        specifier: workspace:*
+        version: link:../shared
 
   packages/shared: {}
 

@@ -93,7 +93,9 @@ docker-compose.yml   api + web + db
 
 ## Current state of this repo
 
-- `packages/shared` and `packages/hyperliquid` exist; run `pnpm install && pnpm test` from the root. `pnpm hl:smoke` checks the live Hyperliquid API.
+- `packages/shared`, `packages/hyperliquid`, `packages/core`, `packages/ledger` and `apps/api` exist; run `pnpm install && pnpm test` from the root. `pnpm hl:smoke` checks the live Hyperliquid API.
+- The API (`docs/api.md`) runs Assistant and Algo on the paper engine with live prices. Testnet orders are not built yet; open trading questions are listed in `docs/api.md`.
+- In `apps/api`, constructor parameters need an explicit `@Inject(...)`: the build does not emit decorator metadata.
 - The repo root also holds the static demo (plain HTML/CSS/JS, TradingView Lightweight Charts in `vendor/`), published by GitHub Pages. Keep it working until `apps/web` replaces it.
 - `docs/GLANCE_Analysis_Report_v1.1.pdf` is the submitted Analysis Report. Do not edit it.
 - `docs/domain.md` is the domain reference, owned by Çağıl.

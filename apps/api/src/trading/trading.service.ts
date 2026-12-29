@@ -80,7 +80,17 @@ export class TradingService {
       const a = await this.lock(q, r.userId);
       if (claim && !(await claim(q))) return { status: "already_handled" };
       if (!(await this.ledger.verifyIn(q, r.userId)).ok) return { status: "chain_broken" };
-      if (a.coins.includes(coin)) return { status: "position_exists" };
+      /** The user approved, so the log must say why nothing was sent. The algo just tries again later. */
+      const notSent = async <S extends "price_moved" | "position_exists">(status: S, reason: LocalizedText) => {
+        if (r.mode === "assistant") {
+          log.push(await this.ledger.append(q, r.userId, {
+            ...base, kind: "rejection", reasons: [reason], data: { ...orderData(r.order), markPrice: snapshot.markPx, proposalId: r.proposalId ?? null, reason: status },
+            title: { tr: `${coin} ${side} onaylandı ama gönderilmedi`, en: `${coin} ${side} approved but not sent` },
+          }));
+        }
+        return { status };
+      };
+      if (a.coins.includes(coin)) return notSent("position_exists", { tr: "Bu piyasada zaten açık pozisyon var", en: "There is already an open position in this market" });
 
       const checks = riskGate(r.order, instrument, this.limits(a, r.settings), this.context(a), costs);
       if (!gatePassed(checks)) {
@@ -92,7 +102,7 @@ export class TradingService {
         return { status: "rejected", checks };
       }
       const fill = fillEntry(r.order, snapshot.markPx, instrument.maxLeverage, costs);
-      if (!fill) return { status: "price_moved" };
+      if (!fill) return notSent("price_moved", { tr: "Fiyat onaylanan girişi geçti", en: "The price moved past the approved entry" });
 
       if (r.mode === "assistant") {
         log.push(await this.ledger.append(q, r.userId, {

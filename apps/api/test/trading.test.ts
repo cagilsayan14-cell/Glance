@@ -111,6 +111,20 @@ describe("assistant", () => {
     expect((await u.call("POST", "/account/reset", { balance: "500" })).body.code).toBe("positions_open");
   });
 
+  it("can be refreshed without choices after the price moved, and logs every step", async () => {
+    await api.setMark("BTC", "1100");
+    const u = await api.signIn(), p = (await u.call("POST", "/assistant/proposals", { coin: "BTC" })).body;
+    await api.setMark("BTC", "1102");
+    expect((await u.call("POST", `/assistant/proposals/${p.id}/approve`)).body.code).toBe("price_moved");
+    const again = (await u.call("PATCH", `/assistant/proposals/${p.id}`, {})).body;
+    expect(again.status).toBe("pending");
+    expect((await u.call("POST", `/assistant/proposals/${p.id}/approve`)).status).toBe(200);
+    const second = (await u.call("POST", "/assistant/proposals", { coin: "BTC" })).body;
+    expect((await u.call("POST", `/assistant/proposals/${second.id}/approve`)).body.code).toBe("position_exists");
+    expect((await u.call("GET", "/ledger")).body.map((e: { kind: string }) => e.kind).reverse())
+      .toEqual(["proposal", "rejection", "proposal", "approval", "fill", "proposal", "rejection"]);
+  });
+
   it("blocks a proposal that breaks the plan and refuses to approve it", async () => {
     const u = await api.signIn(), p = (await u.call("POST", "/assistant/proposals", { coin: "BTC" })).body;
     const low = (await u.call("PATCH", `/assistant/proposals/${p.id}`, { rr: "1" })).body;

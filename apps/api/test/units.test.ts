@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { AgentError, ClaudeProvider } from "../src/assistant/provider.js";
 import { loadConfig } from "../src/config.js";
 import { WeightLimiter } from "../src/market/limiter.js";
+import { BUDGET, candleWeight } from "../src/market/market.service.js";
 import { FakeExchange } from "./harness.js";
 
 describe("config", () => {
@@ -18,16 +19,36 @@ describe("config", () => {
 });
 
 describe("rate limiter", () => {
-  it("keeps to the budget, holds back a reserve and frees weight after a minute", () => {
+  it("keeps to the budget, caps candles and frees weight after a minute", () => {
     let t = 0;
     const l = new WeightLimiter(100, () => t);
-    expect(l.tryTake(50, 40)).toBe(0);
-    expect(l.tryTake(20, 40)).toBe(60_000); // would eat into the reserve
+    l.candleCap = 60;
+    expect(l.tryTake(50, "candles")).toBe(0);
+    expect(l.tryTake(20, "candles")).toBe(60_000);
     t = 1_000;
     expect(l.tryTake(50)).toBe(0);
     expect(l.tryTake(1)).toBe(59_000);
     t = 60_000;
     expect(l.tryTake(50)).toBe(0);
+  });
+});
+
+describe("rate budget", () => {
+  it.each([0, 1, 3, 9])("with %i HIP-3 DEXes holding positions, candles still load and prices are never late", (hot) => {
+    let t = 0;
+    const l = new WeightLimiter(BUDGET, () => t), slow = 9 - hot, last = new Map<string, number>();
+    l.candleCap = candleWeight(hot, slow);
+    const every: [string, number][] = [["main", 5_000], ...Array.from({ length: hot }, (_, i): [string, number] => [`hot${i}`, 15_000]), ...Array.from({ length: slow }, (_, i): [string, number] => [`slow${i}`, 120_000])];
+    let candles = 0, oldest = 0;
+    for (t = 0; t < 600_000; t += 1_000) {
+      while (l.tryTake(25, "candles") === 0) candles++; // endless demand, asked first
+      for (const [dex, ms] of every) if (t - (last.get(dex) ?? -ms) >= ms) {
+        if (l.tryTake(20) === 0) last.set(dex, t);
+        else if (!dex.startsWith("slow")) oldest = Math.max(oldest, t - (last.get(dex) ?? 0));
+      }
+    }
+    expect(candles).toBeGreaterThanOrEqual(20);
+    expect(oldest).toBeLessThan(30_000);
   });
 });
 

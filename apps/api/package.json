@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "tsx watch --env-file-if-exists=../../.env src/main.ts",
+    "dev": "tsup --watch src --watch ../../packages --onSuccess \"node --enable-source-maps --env-file-if-exists=../../.env dist/main.js\"",
     "db": "tsx scripts/dev-db.ts",
     "build": "tsup",
     "start": "node dist/main.js",

@@ -1,5 +1,5 @@
 import type { Server } from "node:http";
-import { Inject, Injectable, Logger, type OnApplicationShutdown } from "@nestjs/common";
+import { Inject, Injectable, Logger, type BeforeApplicationShutdown } from "@nestjs/common";
 import type { Market, WsClientMessage, WsServerMessage } from "@glance/shared";
 import { WebSocket, WebSocketServer } from "ws";
 import { AlgoService } from "../algo/algo.service.js";
@@ -18,7 +18,7 @@ const HEARTBEAT_MS = 30_000, POSITIONS_MS = 2_000, MAX_BUFFERED = 1_000_000;
  * algo state and new log entries. The token goes in a message, not in the URL, so it never lands in access logs.
  */
 @Injectable()
-export class RealtimeService implements OnApplicationShutdown {
+export class RealtimeService implements BeforeApplicationShutdown {
   private readonly log = new Logger(RealtimeService.name);
   private readonly clients = new Map<WebSocket, Client>();
   private readonly sent = new Map<string, string>();
@@ -73,10 +73,14 @@ export class RealtimeService implements OnApplicationShutdown {
     }, POSITIONS_MS));
   }
 
-  onApplicationShutdown() {
+  /** Before, not on: the HTTP server closes in between and would wait for these sockets forever. */
+  beforeApplicationShutdown() {
     this.timers.forEach(clearInterval);
-    for (const ws of this.clients.keys()) ws.close(1001, "restarting");
     this.wss?.close();
+    for (const ws of this.clients.keys()) {
+      ws.close(1001, "restarting");
+      setTimeout(() => ws.terminate(), 1000).unref(); // clients that do not answer
+    }
   }
 
   private async receive(ws: WebSocket, raw: string) {

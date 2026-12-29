@@ -39,7 +39,7 @@ A new user starts with a 10,000 USDC paper balance.
 | `GET /plans`, `PUT /plans/:scope` | ✓ | `Plan[]`, `Plan`. Scopes: `assistant`, `high`, `medium`, `low`, `manual`. Send all settings |
 | `POST /assistant/proposals` `{ coin }` | ✓ | `Proposal` or `NoTrade`. With Claude this can take 30 s or more: show progress |
 | `GET /assistant/proposals` | ✓ | Last 50 |
-| `PATCH /assistant/proposals/:id` `{ rr?, leverage? }` | ✓ | Rebuild at the current price. `{}` just refreshes it |
+| `PATCH /assistant/proposals/:id` `{ rr?, leverage? }` | ✓ | Rebuild at the current price. `{}` just refreshes it: rule-based targets keep their R:R, Claude's target stays, so it can become `blocked`; then send `rr` |
 | `POST /assistant/proposals/:id/approve` | ✓ | `Position` |
 | `POST /assistant/proposals/:id/cancel` | ✓ | `Proposal` |
 | `GET /algo`, `POST /algo/start` `{ profile }`, `POST /algo/stop` | ✓ | `AlgoState`. Runs on the server with that profile's saved plan |
@@ -67,7 +67,7 @@ Server messages are `WsServerMessage`. Everyone gets `prices`: all markets on co
 
 ## How it works
 
-- **Market data:** one poller serves everyone. The main DEX and DEXes with open positions refresh every 5 s, other HIP-3 DEXes every 2 minutes. All calls share one budget below Hyperliquid's limit of 1200 weight per minute per IP. The first scan of a 20-market profile, also after a restart, takes one to two minutes while candles load; stops are watched from the first seconds.
+- **Market data:** one poller serves everyone. The main DEX refreshes every 5 s, HIP-3 DEXes with open positions every 15 s, the others every 2 minutes. All calls share one budget below Hyperliquid's limit of 1200 weight per minute per IP, and candles only use what price polling leaves. The first scan of a 20-market profile, also after a restart, takes one to two minutes while candles load; stops are watched from the first seconds.
 - **Trading:** `trading.service.ts` is the only code that changes balances and positions. Each change locks the account row, verifies the decision log, runs the risk gate on current values, then saves the position and the log entry in one transaction.
 - **Loops:** exits every second, funding every 30 s, algo scans at the profile's pace. State is in PostgreSQL, so after a restart algos and positions continue by themselves. If two instances overlap during a deploy, only one runs the loops; after a crash the next one takes over within about 15 seconds.
 - **Circuit breaker:** 3 failed exchange polls in a row, or a broken decision log, halt the algo until the user starts it again. Stops and targets keep working as soon as prices return.

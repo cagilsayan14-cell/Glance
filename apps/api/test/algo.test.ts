@@ -1,4 +1,5 @@
 import pg from "pg";
+import { WebSocket } from "ws";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { boot, FakeExchange, newDatabase, until } from "./harness.js";
 
@@ -24,6 +25,18 @@ const start = async () => {
   return u;
 };
 const kinds = async (u: Awaited<ReturnType<typeof start>>) => (await u.call("GET", "/ledger")).body.map((e: { kind: string }) => e.kind);
+
+describe("shutdown", () => {
+  it("does not wait for connected clients", async () => {
+    const ws = new WebSocket(api.base.replace("http", "ws") + "/ws"), closed = new Promise((r) => ws.on("close", r));
+    await new Promise((r) => ws.on("open", r));
+    const started = Date.now();
+    await api.app.close();
+    expect(Date.now() - started).toBeLessThan(5_000);
+    expect(await closed).toBe(1001);
+    api = await boot(url, exchange);
+  });
+});
 
 describe("algo", () => {
   it("opens the best setup, respects the position limit, and keeps running through a restart", async () => {

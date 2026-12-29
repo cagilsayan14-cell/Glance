@@ -5,7 +5,7 @@ import type { Candle, CandleInterval, Market } from "@glance/shared";
 import { CONFIG, type Config } from "../config.js";
 import { Events } from "../events.js";
 import { fail } from "../http.js";
-import { WeightLimiter } from "./limiter.js";
+import { WeightLimiter, type Lane } from "./limiter.js";
 
 export const HL_CLIENT = Symbol("HL_CLIENT");
 
@@ -16,9 +16,14 @@ export interface FundingRate {
 }
 
 const HOUR = 3_600_000;
-const BUDGET = 1100, POLL_RESERVE = 350; // of Hyperliquid's 1200 weight per minute
+export const BUDGET = 1100; // of Hyperliquid's 1200 weight per minute
 const INFO_WEIGHT = 20;
-const FAST_MS = 5_000, SLOW_MS = 120_000;
+const MAIN_MS = 5_000, HOT_MS = 15_000, SLOW_MS = 120_000;
+/** Kept free for funding rates and for quotes fetched on demand. */
+const SPARE_WEIGHT = 60;
+/** What polling leaves for candles, per minute. */
+export const candleWeight = (hotDexes: number, slowDexes: number) =>
+  Math.max(CANDLE_WEIGHT * 2, BUDGET - SPARE_WEIGHT - INFO_WEIGHT * 60_000 * (1 / MAIN_MS + hotDexes / HOT_MS + slowDexes / SLOW_MS));
 const CANDLES = 300, CANDLE_WEIGHT = INFO_WEIGHT + CANDLES / 60;
 /** Closed candles never change and the forming one follows the mark price, so long intervals can be cached longer. */
 const candleTtl = (interval: CandleInterval) => (INTERVAL_MS[interval] >= INTERVAL_MS["15m"] ? 300_000 : 60_000);
@@ -30,8 +35,8 @@ export const MARK_MAX_AGE = 30_000;
 export const MAX_API_FAILURES = 3;
 
 /**
- * Poll once, serve many: the only place that talks to Hyperliquid. The main DEX and every DEX with an open
- * position refresh every 5 s, the other HIP-3 DEXes every two minutes.
+ * Poll once, serve many: the only place that talks to Hyperliquid. The main DEX refreshes every 5 s, HIP-3
+ * DEXes with an open position every 15 s and the others every two minutes.
  */
 @Injectable()
 export class MarketService implements OnApplicationShutdown {
@@ -57,7 +62,7 @@ export class MarketService implements OnApplicationShutdown {
   start(): void {
     void this.loadDexes();
     void this.poll();
-    this.timer = setInterval(() => void this.poll(), FAST_MS);
+    this.timer = setInterval(() => void this.poll(), MAIN_MS);
   }
 
   onApplicationShutdown() {
@@ -67,6 +72,8 @@ export class MarketService implements OnApplicationShutdown {
   /** DEXes that hold open positions refresh at the fast pace. */
   setHotDexes(dexes: Iterable<string>) {
     this.hot = new Set(dexes);
+    const hot = this.dexes.filter((d) => d !== "" && this.hot.has(d)).length;
+    this.limiter.candleCap = candleWeight(hot, this.dexes.length - 1 - hot);
   }
 
   status() {
@@ -119,9 +126,17 @@ export class MarketService implements OnApplicationShutdown {
       .slice(0, n).map((m) => m.instrument.coin);
   }
 
-  /** Up to 300 candles, oldest first; the last one is still forming and includes the live mark price. */
-  async getCandles(coin: string, interval: CandleInterval): Promise<Candle[]> {
-    const candles = await this.cachedCandles(coin, interval), last = candles.at(-1), m = this.live(coin);
+  /**
+   * Up to 300 candles, oldest first; the last one is still forming and includes the live mark price.
+   * With `maxWait`, fails if the rate limit keeps the caller waiting; the request itself goes on for the next try.
+   */
+  async getCandles(coin: string, interval: CandleInterval, maxWait?: number): Promise<Candle[]> {
+    const request = this.cachedCandles(coin, interval);
+    let timer: NodeJS.Timeout | undefined;
+    const late = new Promise<never>((_, no) => {
+      if (maxWait) timer = setTimeout(() => no(fail(503, "market_data_unavailable", "Candles are not available right now, try again shortly")), maxWait);
+    });
+    const candles = await Promise.race([request, late]).finally(() => clearTimeout(timer)), last = candles.at(-1), m = this.live(coin);
     if (!last || !m || last.closeTime < m.snapshot.time) return candles;
     const px = m.snapshot.markPx;
     return [...candles.slice(0, -1), { ...last, close: px, high: D.max(last.high, px).toString(), low: D.min(last.low, px).toString() }];
@@ -131,7 +146,7 @@ export class MarketService implements OnApplicationShutdown {
     const key = `${coin}|${interval}`, hit = this.candles.get(key), now = Date.now();
     if (hit && hit.until > now) return hit.data;
     this.get(coin);
-    const data = this.call(CANDLE_WEIGHT, POLL_RESERVE, () => this.hl.getCandles(coin, interval, startTimeFor(interval, CANDLES)));
+    const data = this.call(CANDLE_WEIGHT, "candles", () => this.hl.getCandles(coin, interval, startTimeFor(interval, CANDLES)));
     const entry = { until: now + candleTtl(interval), data };
     this.candles.delete(key);
     this.candles.set(key, entry);
@@ -146,7 +161,7 @@ export class MarketService implements OnApplicationShutdown {
 
   /** Hourly funding rates after `since`, oldest first. */
   async fundingSince(coin: string, since: number): Promise<FundingRate[]> {
-    const raw = await this.call(INFO_WEIGHT, 0, () =>
+    const raw = await this.call(INFO_WEIGHT, "prices", () =>
       this.hl.info<{ fundingRate: string; time: number }[]>({ type: "fundingHistory", coin, startTime: since + 1 }));
     // Exchange timestamps are a few milliseconds past the hour.
     return raw.map((r) => ({ hour: Math.floor(r.time / HOUR) * HOUR, rate: r.fundingRate })).filter((r) => r.hour > since);
@@ -154,7 +169,7 @@ export class MarketService implements OnApplicationShutdown {
 
   private async loadDexes() {
     try {
-      this.dexes = (await this.call(INFO_WEIGHT, 0, () => this.hl.listDexes())).map((d) => d.name);
+      this.dexes = (await this.call(INFO_WEIGHT, "prices", () => this.hl.listDexes())).map((d) => d.name);
     } catch {
       setTimeout(() => void this.loadDexes(), 60_000).unref(); // the main DEX works without the list
     }
@@ -162,14 +177,14 @@ export class MarketService implements OnApplicationShutdown {
 
   private async poll() {
     const now = Date.now();
-    const due = this.dexes.filter((d) => now - (this.fetchedAt.get(d) ?? 0) >= (d === "" || this.hot.has(d) ? FAST_MS - 500 : SLOW_MS));
+    const due = this.dexes.filter((d) => now - (this.fetchedAt.get(d) ?? 0) >= (d === "" ? MAIN_MS : this.hot.has(d) ? HOT_MS : SLOW_MS) - 500);
     await Promise.allSettled(due.map((d) => this.refresh(d)));
   }
 
   private refresh(dex: string): Promise<void> {
     const running = this.inFlight.get(dex);
     if (running) return running;
-    const p = this.call(INFO_WEIGHT, 0, () => this.hl.getMarkets(dex), dex === "").then((markets) => {
+    const p = this.call(INFO_WEIGHT, "prices", () => this.hl.getMarkets(dex), dex === "").then((markets) => {
       this.fetchedAt.set(dex, Date.now());
       for (const m of markets) this.markets.set(m.instrument.coin, m);
       this.events.emit("markets", markets);
@@ -182,8 +197,8 @@ export class MarketService implements OnApplicationShutdown {
   }
 
   /** Rate-limit a call. Only the main DEX counts towards the circuit breaker: it is polled constantly, so it shows the exchange's real state. */
-  private async call<T>(weight: number, reserve: number, fn: () => Promise<T>, breaker = false): Promise<T> {
-    await this.limiter.take(weight, reserve);
+  private async call<T>(weight: number, lane: Lane, fn: () => Promise<T>, breaker = false): Promise<T> {
+    await this.limiter.take(weight, lane);
     try {
       const out = await fn();
       if (breaker) { this.failures = 0; this.lastError = null; }

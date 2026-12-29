@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger } from "@nestjs/common";
-import { gatePassed, HIGHER_INTERVAL, HORIZON_INTERVAL } from "@glance/core";
+import { D, gatePassed, HIGHER_INTERVAL, HORIZON_INTERVAL } from "@glance/core";
 import type { GateCheck, Horizon, LedgerEntry, LocalizedText, NoTrade, OrderDraft, Position, Proposal, ProposalSource, ProposalStatus } from "@glance/shared";
 import { Db, type Queryable } from "../db.js";
 import { fail } from "../http.js";
@@ -13,6 +13,7 @@ interface Row {
   id: string; status: ProposalStatus; source: ProposalSource; horizon: Horizon; order_draft: OrderDraft; checks: GateCheck[];
   reasons: LocalizedText[]; created_at: Date; expires_at: Date;
 }
+const CANDLE_WAIT_MS = 20_000;
 const TTL = "5 minutes";
 const COLUMNS = `id, CASE WHEN status IN ('pending', 'blocked') AND expires_at < now() THEN 'expired' ELSE status END AS status,
   source, horizon, order_draft, checks, reasons, created_at, expires_at`;
@@ -40,7 +41,7 @@ export class AssistantService {
   async propose(userId: string, coin: string): Promise<Proposal | NoTrade> {
     const settings = await this.plans.get(userId, "assistant"), market = await this.market.quote(coin);
     const interval = HORIZON_INTERVAL[settings.horizon], { source } = this.provider;
-    const [candles, higher] = await Promise.all([this.market.getCandles(coin, interval), this.market.getCandles(coin, HIGHER_INTERVAL[interval]!)])
+    const [candles, higher] = await Promise.all([this.market.getCandles(coin, interval, CANDLE_WAIT_MS), this.market.getCandles(coin, HIGHER_INTERVAL[interval]!, CANDLE_WAIT_MS)])
       .catch(() => { throw fail(503, "market_data_unavailable", "Candles are not available right now"); });
     if (candles.length < MIN_HISTORY) throw fail(422, "not_enough_history", `Not enough price history for ${coin}`);
 
@@ -76,7 +77,8 @@ export class AssistantService {
 
   /**
    * Rebuild a proposal at the current price with the same side and stop, e.g. to change R:R or leverage, or
-   * after the price moved. The new numbers need a new approval.
+   * after the price moved. The new numbers need a new approval. Without `rr`, a rule-based target moves with the
+   * price to keep its R:R; the agent's own target is a price level it chose, so it stays.
    */
   async adjust(userId: string, id: string, change: { rr?: string; leverage?: number }): Promise<Proposal> {
     const p = await this.find(userId, id);
@@ -84,14 +86,24 @@ export class AssistantService {
     const settings = await this.plans.get(userId, "assistant"), old = p.order_draft;
     const { order, checks } = await this.trading.draft(userId, {
       coin: old.coin, side: old.side, stop: old.stop, leverage: change.leverage ?? old.leverage, settings,
-      ...(change.rr ? { rr: change.rr } : { target: old.target }),
+      ...(change.rr ? { rr: change.rr } : p.source === "rules" ? { rr: D.max(settings.minRr, new D(old.rr).toDecimalPlaces(1, D.ROUND_DOWN)) } : { target: old.target }),
     });
-    const { rows: [r] } = await this.db.query<Row>(
-      `UPDATE proposals SET order_draft = $3, checks = $4, status = $5, expires_at = now() + interval '${TTL}'
-       WHERE id = $1 AND user_id = $2 AND status IN ('pending', 'blocked') RETURNING ${COLUMNS}`,
-      [id, userId, JSON.stringify(order), JSON.stringify(checks), gatePassed(checks) ? "pending" : "blocked"]);
-    if (!r) throw fail(409, "not_pending", "The proposal was already handled");
-    return view(r);
+    const passed = gatePassed(checks);
+    let row: Row | undefined;
+    await this.record(async (q) => {
+      row = (await q.query<Row>(
+        `UPDATE proposals SET order_draft = $3, checks = $4, status = $5, expires_at = now() + interval '${TTL}'
+         WHERE id = $1 AND user_id = $2 AND status IN ('pending', 'blocked') RETURNING ${COLUMNS}`,
+        [id, userId, JSON.stringify(order), JSON.stringify(checks), passed ? "pending" : "blocked"])).rows[0];
+      if (!row) throw fail(409, "not_pending", "The proposal was already handled");
+      const { coin, side } = order;
+      return this.ledger.append(q, userId, {
+        mode: "assistant", kind: passed ? "proposal" : "rejection", coin, side, reasons: p.reasons, checks, data: { ...orderData(order), proposalId: id, source: p.source },
+        title: passed ? { tr: `${coin} ${side} önerisi güncellendi`, en: `${coin} ${side} proposal updated` }
+          : { tr: `${coin} ${side} önerisi güncellendi, risk kontrolünden geçmedi`, en: `${coin} ${side} proposal updated and failed the risk gate` },
+      });
+    }, userId);
+    return view(row!);
   }
 
   /** Send exactly the order the user saw. If it no longer fits the price or the limits, nothing is sent. */

@@ -1,8 +1,9 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, ParseUUIDPipe, Patch, Post } from "@nestjs/common";
 import { Throttle } from "@nestjs/throttler";
+import type { Request } from "express";
 import { z } from "zod";
 import type { SessionUser } from "../auth/auth.service.js";
-import { User } from "../auth/auth.guard.js";
+import { bearer, User } from "../auth/auth.guard.js";
 import { Zod } from "../http.js";
 import { AssistantService } from "./assistant.service.js";
 
@@ -21,8 +22,8 @@ export class AssistantController {
     return this.assistant.list(u.id);
   }
 
-  /** Each proposal can cost a model call, so this is limited more tightly than the rest. */
-  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  /** Each proposal can cost a model call, so this is limited per session, not per IP: a campus shares one address. */
+  @Throttle({ default: { limit: 10, ttl: 60_000, getTracker: (req) => bearer(req as Request) ?? String(req.ip) } })
   @Post()
   propose(@User() u: SessionUser, @Body(new Zod(proposeBody)) b: z.infer<typeof proposeBody>) {
     return this.assistant.propose(u.id, b.coin);

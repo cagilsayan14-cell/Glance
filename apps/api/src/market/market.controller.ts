@@ -29,6 +29,6 @@ export class MarketController {
 
   @Get("candles")
   async candles(@Query(new Zod(candleQuery)) q: z.infer<typeof candleQuery>) {
-    return (await this.market.getCandles(q.coin, q.interval)).slice(-q.limit);
+    return (await this.market.getCandles(q.coin, q.interval, 20_000)).slice(-q.limit);
   }
 }

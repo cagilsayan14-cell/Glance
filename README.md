@@ -14,6 +14,8 @@ pnpm install
 pnpm test        # all packages
 pnpm typecheck
 pnpm hl:smoke    # live, read-only check against the Hyperliquid API
+pnpm api:db      # local PostgreSQL (no Docker needed)
+pnpm api:dev     # backend on http://localhost:3001
 ```
 
 ## Packages
@@ -22,7 +24,9 @@ pnpm hl:smoke    # live, read-only check against the Hyperliquid API
 |---|---|
 | `packages/shared` | Shared domain types |
 | `packages/hyperliquid` | Hyperliquid read-only market data client |
-| `apps/api` | NestJS backend (coming) |
+| `packages/core` | Risk gate, sizing, liquidation, paper engine, strategy (pure functions) |
+| `packages/ledger` | Hash-chained decision log |
+| `apps/api` | NestJS backend: `docs/api.md` · deployment: `docs/deploy.md` |
 | `apps/web` | React frontend (coming) |
 
 The repo root still serves the original static demo through GitHub Pages until `apps/web` replaces it.

@@ -1,0 +1,16 @@
+{
+  "name": "glance",
+  "private": true,
+  "packageManager": "pnpm@10.28.0",
+  "scripts": {
+    "test": "pnpm -r test",
+    "typecheck": "pnpm -r typecheck",
+    "hl:smoke": "pnpm --filter @glance/hyperliquid smoke"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "tsx": "^4.19.2",
+    "typescript": "^5.6.3",
+    "vitest": "^2.1.8"
+  }
+}
